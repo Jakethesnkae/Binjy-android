@@ -107,7 +107,7 @@ function Ask({saved, done}: {saved: string, done: (server: string) => void}) {
   }
   return <Panel title="Where is your Binjy?" text="Type the address you open it at in a browser." note={note}>
     <TextInput style={[look.field, on && look.on]} value={text} onChangeText={setText} onSubmitEditing={connect} autoFocus onFocus={() => setOn(true)} onBlur={() => setOn(false)}
-      selectTextOnFocus placeholder={USUAL} placeholderTextColor="#8c8c8c" inputMode="url" returnKeyType="go" submitBehavior="submit" autoCapitalize="none" autoCorrect={false} autoComplete="off" accessibilityLabel="Address" />
+      selectTextOnFocus={text === USUAL} placeholder={USUAL} placeholderTextColor="#8c8c8c" inputMode="url" returnKeyType="go" submitBehavior="submit" autoCapitalize="none" autoCorrect={false} autoComplete="off" accessibilityLabel="Address" />
     <Choice text="Connect" main onPress={connect} />
   </Panel>
 }

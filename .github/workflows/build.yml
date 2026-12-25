@@ -12,15 +12,32 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: 17, cache: gradle, cache-dependency-path: package-lock.json}
       # Android only installs an update over the old app if both were signed with the same key.
       - uses: actions/cache@v6
         with: {path: ~/.android/debug.keystore, key: test-signing-key}
-      - name: Build and check
+      - name: Check and build
         run: |
-          ./gradlew testDebugUnitTest lintDebug assembleDebug > log.txt 2>&1 || { tail -80 log.txt; grep -E 'error:|FAILED|wrong:|^> |Error:' log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
-          cp app/build/outputs/apk/debug/app-debug.apk binjy.apk
+          npm ci && npm run check && npm test
+          npx expo prebuild -p android --no-install
+          [ -f ~/.android/debug.keystore ] || { mkdir -p ~/.android; keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 10000 -dname CN=Android; }
+          cp ~/.android/debug.keystore android/app/debug.keystore
+          (cd android && ./gradlew --build-cache assembleRelease > ../log.txt 2>&1) || { tail -80 log.txt; grep -E 'error:|^e: |FAILED|wrong:|^> |Error:' log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+          cp android/app/build/outputs/apk/release/app-release.apk tested.apk
+          # The one to install is the same app without the parts for emulators.
+          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          cp tested.apk slim.apk && zip -qd slim.apk 'lib/x86*'
+          $T/zipalign -P 16 -f 4 slim.apk binjy.apk
+          $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android binjy.apk && $T/apksigner verify binjy.apk
+          echo "::notice::tested $(stat -c %s tested.apk), to install $(stat -c %s binjy.apk): $(unzip -l binjy.apk | grep -o 'lib/[^/]*' | sort -u | tr '\n' ' ')"
+        env: {EXPO_NO_TELEMETRY: 1}
       - uses: actions/upload-artifact@v7
         with: {name: apk, path: binjy.apk}
+      - uses: actions/upload-artifact@v7
+        with: {name: tested, path: tested.apk}
   try:
     needs: build
     runs-on: ubuntu-24.04
@@ -34,13 +51,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
-        with: {repository: Jakethesnkae/Watchcloud, ref: "${{env.BINJY}}", path: binjy}
+        with: {repository: Jakethesnkae/Binjy, ref: "${{env.BINJY}}", path: binjy}
       - uses: actions/setup-node@v7
         with: {node-version: 24}
       - uses: actions/setup-go@v7
         with: {go-version: stable, cache: false}
       - uses: actions/download-artifact@v8
-        with: {name: apk}
+        with: {name: tested}
       - name: Prepare Binjy and a ${{matrix.kind}}
         run: |
           sudo apt-get update -q > /dev/null && sudo apt-get install -qy ffmpeg > /dev/null
@@ -59,7 +76,7 @@ jobs:
           emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.txt 2>&1 &
           PID=$!
           for n in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; kill -0 $PID && [ $n -lt 100 ] || { tail -8 emulator.txt | sed 's/^/::error::/'; exit 1; }; sleep 3; done
-          node test/run.mjs ${{matrix.kind}}
+          node test/run.ts ${{matrix.kind}}
       - uses: actions/upload-artifact@v7
         if: always()
         with: {name: "pictures-${{matrix.kind}}", path: "test/pictures/*.png"}
@@ -71,7 +88,7 @@ jobs:
     env: {GH_TOKEN: "${{github.token}}", GH_REPO: "${{github.repository}}"}
     steps:
       - uses: actions/download-artifact@v8
-        with: {merge-multiple: true}
+        with: {pattern: "{apk,pictures-*}", merge-multiple: true}
       - name: Replace the test build
         run: |
           gh release delete test --cleanup-tag --yes || true

@@ -1,8 +1,6 @@
-.gradle/
-build/
-.idea/
-*.iml
-local.properties
-*.jks
-*.keystore
+node_modules/
+.expo/
+/android/
 test/pictures/
+*.apk
+*.keystore

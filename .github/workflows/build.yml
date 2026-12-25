@@ -6,7 +6,7 @@ on:
 permissions: {contents: read}
 env:
   ANDROID_AVD_HOME: /home/runner/avd  # the tools that make and start emulators don't agree on a place by themselves
-  BINJY: binjy  # the Binjy branch to test against
+  BINJY: typescript  # the Binjy branch to test against
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -44,7 +44,7 @@ jobs:
       - name: Prepare Binjy and a ${{matrix.kind}}
         run: |
           sudo apt-get update -q > /dev/null && sudo apt-get install -qy ffmpeg > /dev/null
-          (cd binjy && npm ci --prefix auth --omit=dev && go build -o binjy .)
+          (cd binjy && npm ci --prefix auth --omit=dev && npm ci --prefix ui && npm run build --prefix ui && go build -o binjy .)
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH

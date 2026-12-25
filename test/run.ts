@@ -1,8 +1,8 @@
 // Uses the real app on a running emulator, against a real Binjy and a made-up Jellyfin: node test/run.ts phone|tv
-// Expects ./binjy.apk, a built ./binjy/binjy, ffmpeg and adb.
+// Expects ./tested.apk, a built ./binjy/binjy, ffmpeg and adb.
 import {execFileSync, spawn} from "node:child_process"
 import {createServer} from "node:http"
-import {mkdirSync, mkdtempSync, readFileSync, statSync} from "node:fs"
+import {mkdirSync, mkdtempSync, readFileSync} from "node:fs"
 import {tmpdir} from "node:os"
 
 const tv = process.argv[2] === "tv", APP = "io.github.jakethesnkae.binjy", HOST = "10.0.2.2:8000"
@@ -86,8 +86,7 @@ try {
   // A new emulator restarts Google's own services for a while, and Android then closes every app that uses them.
   await sleep(tv ? 120 : 30)
   adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  // Android's one-time tip about full screen, which takes the first Back
-  adb("install", "-r", "binjy.apk")
-  note("app size", `${(statSync("binjy.apk").size / 1e6).toFixed(1)} MB`)
+  adb("install", "-r", "tested.apk")
   start()
 
   // The address

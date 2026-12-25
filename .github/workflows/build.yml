@@ -6,7 +6,7 @@ on:
 permissions: {contents: read}
 env:
   ANDROID_AVD_HOME: /home/runner/avd  # the tools that make and start emulators don't agree on a place by themselves
-  WATCHCLOUD: faster-video  # the Watchcloud branch to test against; main, once that has the TV remote
+  WATCHCLOUD: main  # the Watchcloud branch to test against
 jobs:
   build:
     runs-on: ubuntu-24.04

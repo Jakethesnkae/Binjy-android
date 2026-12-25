@@ -10,7 +10,7 @@ browser may install apps. It needs Android 8 or newer.
 
 On a TV, send the file over with an app such as *Send files to TV*, or run `adb install watchcloud.apk` from a computer.
 
-The remote control needs a Watchcloud with `web/remote.js` in it.
+The remote control, subtitles and sharing need a Watchcloud from December 25, 2026 or later.
 
 ## What the app adds to the website
 

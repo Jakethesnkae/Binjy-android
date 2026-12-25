@@ -132,6 +132,7 @@ try {
   } else await js(`document.querySelectorAll(".card")[2].click()`)
   await page("the title's page", `location.hash.includes("/item/") && !!document.querySelector(".pick")`)
   await sleep(2); shot("title")
+  if (tv && await js(FOCUS) !== "Play") throw Error("the remote is on " + await js(FOCUS) + " instead of Play")
   await (tv ? press("ok") : js(`document.querySelector(".acts .main").click()`))
   await page("the video", "video.currentTime > 3")
   note("video", await js(`$("how").textContent + ", " + video.videoWidth + "x" + video.videoHeight`))

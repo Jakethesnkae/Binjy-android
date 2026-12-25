@@ -14,7 +14,7 @@ export default function App() {
   const [at, setAt] = useState<{server: string, url: string, turn: number}>()   // what the page shows; a new turn starts it afresh
   const [asking, setAsking] = useState(false)
   const [lost, setLost] = useState("")
-  const web = useRef<WebView<object>>(null), page = useRef({url: "", canGoBack: false})
+  const web = useRef<WebView<object>>(null), page = useRef({url: "", canGoBack: false}), focused = useRef(0)
 
   const open = (server: string, url = server + "/") => {
     setAsking(false); setLost("")
@@ -74,7 +74,9 @@ export default function App() {
         allowsFullscreenVideo mediaPlaybackRequiresUserAction={false}   // a room starts everyone's video by itself
         injectedJavaScript={PAGE} onShouldStartLoadWithRequest={r => mayOpen(r.url)}
         onMessage={e => { if (addressOf(e.nativeEvent.url) === at.server || e.nativeEvent.data === "back") command(e.nativeEvent.data) }}
-        onNavigationStateChange={n => { page.current = {url: n.url, canGoBack: n.canGoBack} }} onLoadEnd={() => { if (!panel) web.current?.requestFocus() }}
+        onNavigationStateChange={n => { page.current = {url: n.url, canGoBack: n.canGoBack} }}
+        // Once per start, and before the page has anything on it: Android then picks the first link, and that would take the remote away from where it was.
+        onLoadStart={() => { if (!panel && focused.current !== at.turn) { focused.current = at.turn; web.current?.requestFocus() } }}
         onError={e => setLost(e.nativeEvent.description.startsWith("SSL") ? "This device doesn't trust its security certificate." : "Check that it's running and that this device is connected.")}
         onRenderProcessGone={() => setAt({...at, url: at.server + "/", turn: at.turn + 1})} renderError={() => <View style={look.ground} />}
         webviewDebuggingEnabled />{/* lets the test look inside the page; on a real device it takes a cable and permission */}

@@ -142,22 +142,7 @@ try {
     }
     await sleep(4)
     const seen = await white(); note("subtitles, white dots", seen)
-    if (seen > 300) return
-    note("frames told", await js(`new Promise(ok => { let n = 0; const f = () => { n++; video.requestVideoFrameCallback(f) }; f(); setTimeout(() => ok(n), 2000) })`))
-    note("canvas", await js(`(c => [c.width, c.height, c.getBoundingClientRect().top, c.getBoundingClientRect().height, getComputedStyle(c).display].join())(document.querySelector("canvas.JASSUB"))`))
-    note("webgl2", await js(`(g => g ? g.getParameter(g.VERSION) : "none")(document.createElement("canvas").getContext("webgl2"))`))
-    for (const [name, change] of [["same again", "s"], ["not desynchronized", `s.replaceAll("desynchronized:!0", "desynchronized:!1")`], ["keeps its picture", `s.replaceAll("desynchronized:!0", "desynchronized:!1").replaceAll("preserveDrawingBuffer:!1", "preserveDrawingBuffer:!0")`], ["2d", `s.replaceAll('"webgl2"', '"none"').replaceAll("desynchronized:!0", "desynchronized:!1")`]]) try {
-      await js(`(async () => {
-        await drawing.pen?.destroy(); const s = await (await fetch(LIB + "worker.js")).text(), at = f => new URL(LIB + f, location).href
-        const workerUrl = URL.createObjectURL(new Blob([${change}], {type: "text/javascript"})), {default: Pen} = await import(LIB + "jassub.js")
-        const subContent = await (await fetch("/play/" + play.play + "/-/subs")).text()
-        drawing.pen = new Pen({video, subContent, fonts: [], queryFonts: false, defaultFont: "liberation sans", availableFonts: {"liberation sans": at("default.woff2")}, workerUrl,
-          wasmUrl: at("jassub-worker.wasm"), modernWasmUrl: at("jassub-worker-modern.wasm"), wasmWorkerUrl: at("jassub-worker.js"), modernWasmWorkerUrl: at("jassub-worker-modern.js")})
-        await Promise.race([drawing.pen.ready, new Promise((_, no) => setTimeout(() => no(Error("never ready")), 12000))])
-      })()`)
-      await sleep(3); note(name, await white())
-    } catch (e) { note(name, e.message) }
-    throw Error("no subtitles on screen")
+    if (seen < 300) throw Error("no subtitles on screen")
   })
   note("screen stays on", (adb("shell", "dumpsys", "power").match(/.*SCREEN_BRIGHT_WAKE_LOCK.*/g) ?? ["no"]).join().trim())
   await js("wake()"); await sleep(.5); shot("player")

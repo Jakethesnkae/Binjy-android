@@ -1,0 +1,171 @@
+// Uses the real app on a running emulator, against a real Watchcloud and a made-up Jellyfin: node test/run.mjs phone|tv
+// Expects ./watchcloud.apk, a built ./watchcloud/watchcloud, ffmpeg and adb.
+import {execFileSync, spawn} from "node:child_process"
+import {createServer} from "node:http"
+import {mkdirSync, mkdtempSync, readFileSync} from "node:fs"
+import {tmpdir} from "node:os"
+
+const tv = process.argv[2] === "tv", APP = "io.github.jakethesnkae.watchcloud", HOST = "10.0.2.2:8000"
+const work = mkdtempSync(tmpdir() + "/media-"), pictures = new URL("pictures/", import.meta.url).pathname, notes = []
+mkdirSync(pictures, {recursive: true})
+const run = (cmd, ...args) => execFileSync(cmd, args, {maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"]})
+const adb = (...args) => run("adb", ...args).toString()
+const sleep = s => new Promise(ok => setTimeout(ok, s * 1000))
+const note = (what, value) => { console.log(what, value); notes.push(`${what}: ${value}`) }
+
+// ---------- something to watch
+const colors = [["1b2a5c", "f2a65a"], ["3a1c4d", "f7c8c8"], ["0f3d3e", "d8e59a"], ["40120f", "ffd166"], ["12263a", "9ad1d4"], ["2d1e4f", "e0aaff"]]
+const names = ["Harbor Lights", "Paper Moons", "The Long Orchard", "Night Ferry", "Copper Sky", "Glass Garden"]
+const ff = (...args) => run("ffmpeg", "-v", "error", "-y", ...args)
+colors.forEach(([a, b], n) => { for (const [kind, size] of [["p", "400x600"], ["w", "1280x720"]]) ff("-f", "lavfi", "-i", `gradients=s=${size}:c0=0x${a}:c1=0x${b}:x0=0:y0=${size.split("x")[1]}:x1=0:y1=0`, "-frames:v", "1", `${work}/${kind}${n}.jpg`) })
+ff("-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24", "-f", "lavfi", "-i", "sine=440", "-t", "90", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", `${work}/film.mp4`)
+const subtitles = `[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,48,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,0,2,20,20,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:01:30.00,Default,,0,0,0,,I kept the light on for you.\n`
+const film = n => ({Id: "f" + n, Type: "Movie", Name: names[n], ProductionYear: 2020 + n, OfficialRating: "PG-13", RunTimeTicks: 9e8, Overview: "Two old friends reopen the harbor light and find that someone has kept it burning every winter since they left.",
+  MediaSources: [{Id: "m", DefaultAudioStreamIndex: 1, DefaultSubtitleStreamIndex: 2, MediaStreams: [{Type: "Audio", Index: 1, DisplayTitle: "English AAC"}, {Type: "Subtitle", Index: 2, DisplayTitle: "English ASS"}]}]})
+createServer((req, res) => {
+  const {pathname: p, searchParams: q} = new URL(req.url, "http://x"), json = d => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(d)) }
+  const picture = p.match(/^\/Items\/f(\d)\/Images\/(\w+)/)
+  if (p === "/System/Info/Public") return json({ServerName: "Den", Version: "10.11"})
+  if (p.endsWith("AuthenticateByName")) return json({AccessToken: "token", User: {Id: "u", Name: "jake"}})
+  if (p === "/UserViews") return json({Items: [{Name: "Movies", Id: "m", CollectionType: "movies"}]})
+  if (p === "/Items") return json({Items: q.has("Ids") ? [film(q.get("Ids")[1])] : names.map((_, n) => film(n))})
+  if (p.endsWith("/PlaybackInfo")) return json({PlaySessionId: "s", MediaSources: [{Id: "m", SupportsDirectPlay: true, MediaStreams: [{Type: "Subtitle", Index: 2, Codec: "ass", DeliveryMethod: "External", DeliveryUrl: "/subtitles.ass"}]}]})
+  if (p === "/subtitles.ass") return res.end(subtitles)
+  if (picture && picture[2] !== "Logo") return res.end(readFileSync(`${work}/${picture[2] === "Primary" ? "p" : "w"}${picture[1]}.jpg`))
+  if (p.endsWith("/stream")) {
+    const all = readFileSync(work + "/film.mp4"), [, from, to] = req.headers.range?.match(/bytes=(\d+)-(\d*)/) ?? [], end = to ? +to : all.length - 1
+    res.setHeader("Content-Type", "video/mp4"); res.setHeader("Accept-Ranges", "bytes")
+    if (from) { res.statusCode = 206; res.setHeader("Content-Range", `bytes ${from}-${end}/${all.length}`) }
+    return res.end(all.subarray(+(from ?? 0), end + 1))
+  }
+  if (picture) { res.statusCode = 404; return res.end() }
+  json({Items: []})
+}).listen(9001)
+const data = mkdtempSync(tmpdir() + "/data-"), startWatchcloud = () => spawn("./watchcloud", {cwd: "watchcloud", env: {...process.env, DATA_DIR: data, PORT: "8000"}, stdio: "inherit"})
+let watchcloud = startWatchcloud()
+
+// ---------- hands and eyes
+const KEYS = {home: 3, back: 4, up: 19, down: 20, left: 21, right: 22, ok: 23, enter: 66, delete: 67}
+const press = async (...keys) => { for (const k of keys) { adb("shell", "input", "keyevent", String(KEYS[k])); await sleep(.7) } }
+const type = async text => { adb("shell", "input", "text", text); await sleep(.7) }
+const shot = (name) => run("sh", "-c", `adb exec-out screencap -p > ${pictures}${process.argv[2]}-${name}.png`)
+async function until(what, check, seconds = 40) {
+  let last
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(.5)) try { if (last = await check()) return last } catch (e) { last = e.message }
+  throw Error(`Gave up waiting for: ${what} (${last})`)
+}
+// The words in the app's own screens, which aren't a web page.
+const sees = text => until(`"${text}" on screen`, () => { adb("shell", "uiautomator", "dump", "/sdcard/ui.xml"); return adb("shell", "cat", "/sdcard/ui.xml").includes(text) })
+const inFront = () => adb("shell", "dumpsys", "activity", "activities").match(/ResumedActivity.*/)?.[0] ?? ""
+// Runs something in the page, as if a finger had asked for it.
+async function js(expression) {
+  adb("forward", "tcp:9333", "localabstract:webview_devtools_remote_" + adb("shell", "pidof", APP).trim())
+  const page = (await (await fetch("http://127.0.0.1:9333/json")).json()).find(t => t.type === "page"), ws = new WebSocket(page.webSocketDebuggerUrl)
+  try {
+    return await new Promise((ok, no) => {
+      const late = setTimeout(() => no(Error("the page didn't answer")), 15000)
+      ws.onopen = () => ws.send(JSON.stringify({id: 1, method: "Runtime.evaluate", params: {expression, awaitPromise: true, returnByValue: true, userGesture: true}}))
+      ws.onerror = () => no(Error("no connection to the page"))
+      ws.onmessage = m => { const {result: r} = JSON.parse(m.data); clearTimeout(late); r?.exceptionDetails ? no(Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)) : ok(r?.result?.value) }
+    })
+  } finally { ws.close() }
+}
+const page = (what, expression, seconds) => until(what, () => js(expression), seconds)
+const start = () => adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity")
+const link = url => adb("shell", `am start -W -a android.intent.action.VIEW -d '${url}'`)
+const FOCUS = "(a => a.ariaLabel || a.innerText || a.placeholder || a.tagName)(document.activeElement)"
+
+try {
+  await until("Watchcloud", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
+  adb("install", "-r", "watchcloud.apk")
+  start()
+
+  // The address
+  await sees("Where is your Watchcloud")
+  await type("10.0.2.2:9999"); await press("enter")
+  await sees("No answer from")
+  shot("address")
+  await press(...Array(4).fill("delete")); await type("8000"); await press("enter")
+  await page("the first page", `document.querySelector(".gate h1")?.textContent === "Set up Watchcloud"`)
+  note("agent", await js("navigator.userAgent"))
+  await sleep(1); shot("setup")
+
+  // The owner's account, typed with the remote or the keyboard
+  if (tv) {
+    note("remote starts on", await js("document.activeElement.autocomplete"))
+    await press("ok"); await sleep(1.5)
+    note("keyboard after OK", adb("shell", "dumpsys", "input_method").match(/mInputShown=\w+/)?.[0]); shot("keyboard")
+    note("message", await js(`document.querySelector(".gate .bad").textContent || "none"`))
+    if (adb("shell", "dumpsys", "input_method").includes("mInputShown=true")) await press("back")
+  }
+  for (const [n, text] of ["jake", "jake@example.com", "correct-horse-9"].entries()) {
+    if (tv) { if (n) await press("down") } else await js(`document.querySelectorAll(".gate input")[${n}].focus()`)
+    await type(text)
+  }
+  note("typed", await js(`[...document.querySelectorAll(".gate input")].map(i => i.value).join(" ")`))
+  await press(...(tv ? ["down", "ok"] : ["enter"]))
+  await page("an empty home page", `document.body.textContent.includes("Add your first server")`)
+  await js(`api("/api/connect", {type: "jellyfin", address: "http://127.0.0.1:9001", username: "jake", password: "x"}).then(() => location.reload())`)
+  await page("titles", `document.querySelectorAll(".card").length > 5 && !!document.querySelector(".scene")`)
+  await sleep(3); shot("home")
+
+  // Watching
+  if (tv) {
+    note("home starts on", await js(FOCUS))
+    for (let n = 0; n < 4 && !await js(`document.activeElement.matches(".card")`); n++) await press("down")
+    await press("right", "right"); await sleep(1); shot("rows")
+    note("card", await js(FOCUS)); await press("ok")
+  } else await js(`document.querySelectorAll(".card")[2].click()`)
+  await page("the title's page", `location.hash.includes("/item/") && !!document.querySelector(".pick")`)
+  await sleep(2); shot("title")
+  await (tv ? press("ok") : js(`document.querySelector(".acts .main").click()`))
+  await page("the video", "video.currentTime > 3")
+  note("video", await js(`$("how").textContent + ", " + video.videoWidth + "x" + video.videoHeight`))
+  await page("subtitles drawn in the page", `!!document.querySelector("canvas.JASSUB")`)
+  note("screen stays on", (adb("shell", "dumpsys", "power").match(/.*SCREEN_BRIGHT_WAKE_LOCK.*/g) ?? ["no"]).join().trim())
+  await js("wake()"); await sleep(.5); shot("player")
+  if (tv) {
+    const at = await js("video.currentTime")
+    await press("right"); await page("a 10 second skip", `video.currentTime > ${at + 9}`)
+    await press("ok"); await page("a pause", "video.paused")
+    await press("ok"); await page("playing again", "!video.paused")
+  } else {
+    await js(`$("full").click()`); await page("full screen", "!!document.fullscreenElement && innerWidth > innerHeight")
+    await sleep(2); await js("wake()"); await sleep(.5); shot("full")
+    await press("back"); await page("out of full screen, still watching", "!document.fullscreenElement && !box.hidden")
+  }
+  // Leaving the app stops the sound.
+  await press("home"); await sleep(3); start(); await sleep(1)
+  const left = await js("video.currentTime"); note("back in the app", `${left.toFixed(1)} s, paused ${await js("video.paused")}`)
+  await press("back"); await page("the player closed", "box.hidden")
+
+  // A room, and links
+  await js(`getItem(home.rows[0].items[0].server, "f1").then(i => together(i))`)
+  await page("a lobby", `!!document.querySelector(".lobby")`); await sleep(2); shot("room")
+  if (!tv) {
+    await js(`navigator.share({url: "https://example.com/#/room/X"})`); await until("Android's share sheet", () => /hooser|esolver/.test(inFront())); await sleep(1); shot("share"); await press("back")
+  }
+  link(`watchcloud:http://${HOST}/#/settings`); await page("a link to our own Watchcloud", `location.hash === "#/settings" && document.body.textContent.includes("Change Watchcloud")`)
+  link("watchcloud:http://10.0.2.2:9001/#/room/X"); await sees("Open another Watchcloud"); await sleep(.5); shot("other"); await press("back")
+  await js(`document.querySelector("a[href='watchcloud:servers']").click()`); await sees("Where is your Watchcloud"); await press("back")
+  await until("the page again", () => js("document.visibilityState === 'visible'"))
+
+  // Watchcloud is off, then on again, and the sign-in is still there
+  adb("shell", "am", "force-stop", APP); watchcloud.kill(); await sleep(2)
+  start(); await sees("reach http"); shot("lost")
+  watchcloud = startWatchcloud()
+  await until("Watchcloud", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
+  await press(tv ? "ok" : "enter"); await page("still signed in", `document.querySelectorAll(".card").length > 5`)
+
+  // Back leaves from the first page
+  await press("back"); await until("the app closed", () => !inFront().includes(APP))
+  console.log("::notice::" + notes.join("%0A"))
+  watchcloud.kill(); process.exit()
+} catch (e) {
+  shot("failed")
+  const crash = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|AndroidRuntime: (Caused|java|at io)/.test(l)).slice(0, 8)
+  const where = await js(`location.hash + " | " + ${FOCUS} + " | " + main.innerText.slice(0, 200)`).catch(() => inFront())
+  console.log("::error::" + [e.message, where, ...crash, ...notes].join("%0A").replaceAll("\n", "%0A"))
+  watchcloud.kill(); process.exit(1)
+}

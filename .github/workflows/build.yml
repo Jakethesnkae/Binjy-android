@@ -1,0 +1,74 @@
+name: Build
+on:
+  push: {branches: [main]}
+  pull_request:
+  workflow_dispatch:
+permissions: {contents: read}
+env:
+  WATCHCLOUD: faster-video  # the Watchcloud branch to test against; main, once that has the TV remote
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      # Android only installs an update over the old app if both were signed with the same key.
+      - uses: actions/cache@v6
+        with: {path: ~/.android/debug.keystore, key: test-signing-key}
+      - name: Build and check
+        run: |
+          ./gradlew testDebugUnitTest lintDebug assembleDebug > log.txt 2>&1 || { tail -80 log.txt; grep -E 'error:|FAILED|wrong:|^> |Error:' log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+          cp app/build/outputs/apk/debug/app-debug.apk watchcloud.apk
+      - uses: actions/upload-artifact@v7
+        with: {name: apk, path: watchcloud.apk}
+  try:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {kind: phone, image: system-images;android-35;google_apis;x86_64, device: pixel_6}
+          - {kind: tv, image: system-images;android-34;android-tv;x86, device: tv_1080p}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: {repository: Jakethesnkae/Watchcloud, ref: "${{env.WATCHCLOUD}}", path: watchcloud}
+      - uses: actions/setup-node@v7
+        with: {node-version: 24}
+      - uses: actions/setup-go@v7
+        with: {go-version: stable, cache: false}
+      - uses: actions/download-artifact@v8
+        with: {name: apk}
+      - name: Prepare Watchcloud and a ${{matrix.kind}}
+        run: |
+          sudo apt-get install -qy ffmpeg > /dev/null
+          (cd watchcloud && npm ci --prefix auth --omit=dev && go build -o watchcloud .)
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
+          yes | sdkmanager --install emulator platform-tools '${{matrix.image}}' > sdk.txt 2>&1 || { sed 's/^/::error::/' sdk.txt | grep -iE 'warn|fail|error' | head -5; exit 1; }
+          echo no | avdmanager create avd -n test -k '${{matrix.image}}' -d ${{matrix.device}}
+      - name: Use the app on a ${{matrix.kind}}
+        run: |
+          export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.txt 2>&1 &
+          timeout 600 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done'
+          node test/run.mjs ${{matrix.kind}}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: "pictures-${{matrix.kind}}", path: "test/pictures/*.png"}
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: try
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    env: {GH_TOKEN: "${{github.token}}", GH_REPO: "${{github.repository}}"}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {merge-multiple: true}
+      - name: Replace the test build
+        run: |
+          gh release delete test --cleanup-tag --yes || true
+          gh release create test watchcloud.apk *.png --prerelease --target "$GITHUB_SHA" --title "Test build" \
+            --notes "For phones, tablets and TVs with Android 8 or newer. The pictures are from this build's own test."

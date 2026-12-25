@@ -192,7 +192,7 @@ public class MainActivity extends Activity {
             closeFilm();
             film = view;
             filmClosed = closed;
-            view.setBackgroundColor(Color.BLACK);
+            root.setBackgroundColor(Color.BLACK);
             root.addView(view);
             bars(false);
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
@@ -213,6 +213,7 @@ public class MainActivity extends Activity {
         if (film == null) return;
         root.removeView(film);
         film = null;
+        root.setBackgroundColor(getColor(R.color.ground));
         bars(true);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         filmClosed.onCustomViewHidden();

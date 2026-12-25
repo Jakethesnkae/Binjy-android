@@ -18,7 +18,7 @@ const colors = [["1b2a5c", "f2a65a"], ["3a1c4d", "f7c8c8"], ["0f3d3e", "d8e59a"]
 const names = ["Harbor Lights", "Paper Moons", "The Long Orchard", "Night Ferry", "Copper Sky", "Glass Garden"]
 const ff = (...args) => run("ffmpeg", "-v", "error", "-y", ...args)
 colors.forEach(([a, b], n) => { for (const [kind, size] of [["p", "400x600"], ["w", "1280x720"]]) ff("-f", "lavfi", "-i", `gradients=s=${size}:c0=0x${a}:c1=0x${b}:x0=0:y0=${size.split("x")[1]}:x1=0:y1=0`, "-frames:v", "1", `${work}/${kind}${n}.jpg`) })
-ff("-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24", "-f", "lavfi", "-i", "sine=440", "-t", "90", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", `${work}/film.mp4`)
+ff("-f", "lavfi", "-i", "gradients=s=1280x720:r=24:speed=0.02:c0=0x1b2a5c:c1=0x7a3b2e", "-f", "lavfi", "-i", "sine=440", "-t", "90", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", `${work}/film.mp4`)
 const subtitles = `[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Default,Arial,48,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,0,2,20,20,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:01:30.00,Default,,0,0,0,,I kept the light on for you.\n`
 const film = n => ({Id: "f" + n, Type: "Movie", Name: names[n], ProductionYear: 2020 + n, OfficialRating: "PG-13", RunTimeTicks: 9e8, Overview: "Two old friends reopen the harbor light and find that someone has kept it burning every winter since they left.",
@@ -133,7 +133,32 @@ try {
   await (tv ? press("ok") : js(`document.querySelector(".acts .main").click()`))
   await page("the video", "video.currentTime > 3")
   note("video", await js(`$("how").textContent + ", " + video.videoWidth + "x" + video.videoHeight`))
-  await page("subtitles drawn in the page", `!!document.querySelector("canvas.JASSUB")`)
+  await part("subtitles", async () => {
+    // The film is dark, so whatever is white on screen while the controls are hidden is the subtitle.
+    const white = async () => {
+      await js(`box.classList.add("quiet")`); await sleep(1); shot("subtitles")
+      const grey = run("ffmpeg", "-v", "error", "-i", `${pictures}${process.argv[2]}-subtitles.png`, "-vf", tv ? "format=gray" : "crop=iw:ih*0.4:0:ih*0.3,format=gray", "-f", "rawvideo", "-")
+      return grey.reduce((n, v) => n + (v > 230), 0)
+    }
+    await sleep(4)
+    const seen = await white(); note("subtitles, white dots", seen)
+    if (seen > 300) return
+    note("frames told", await js(`new Promise(ok => { let n = 0; const f = () => { n++; video.requestVideoFrameCallback(f) }; f(); setTimeout(() => ok(n), 2000) })`))
+    note("canvas", await js(`(c => [c.width, c.height, c.getBoundingClientRect().top, c.getBoundingClientRect().height, getComputedStyle(c).display].join())(document.querySelector("canvas.JASSUB"))`))
+    note("webgl2", await js(`(g => g ? g.getParameter(g.VERSION) : "none")(document.createElement("canvas").getContext("webgl2"))`))
+    for (const [name, change] of [["same again", "s"], ["not desynchronized", `s.replaceAll("desynchronized:!0", "desynchronized:!1")`], ["keeps its picture", `s.replaceAll("desynchronized:!0", "desynchronized:!1").replaceAll("preserveDrawingBuffer:!1", "preserveDrawingBuffer:!0")`], ["2d", `s.replaceAll('"webgl2"', '"none"').replaceAll("desynchronized:!0", "desynchronized:!1")`]]) try {
+      await js(`(async () => {
+        await drawing.pen?.destroy(); const s = await (await fetch(LIB + "worker.js")).text(), at = f => new URL(LIB + f, location).href
+        const workerUrl = URL.createObjectURL(new Blob([${change}], {type: "text/javascript"})), {default: Pen} = await import(LIB + "jassub.js")
+        const subContent = await (await fetch("/play/" + play.play + "/-/subs")).text()
+        drawing.pen = new Pen({video, subContent, fonts: [], queryFonts: false, defaultFont: "liberation sans", availableFonts: {"liberation sans": at("default.woff2")}, workerUrl,
+          wasmUrl: at("jassub-worker.wasm"), modernWasmUrl: at("jassub-worker-modern.wasm"), wasmWorkerUrl: at("jassub-worker.js"), modernWasmWorkerUrl: at("jassub-worker-modern.js")})
+        await Promise.race([drawing.pen.ready, new Promise((_, no) => setTimeout(() => no(Error("never ready")), 12000))])
+      })()`)
+      await sleep(3); note(name, await white())
+    } catch (e) { note(name, e.message) }
+    throw Error("no subtitles on screen")
+  })
   note("screen stays on", (adb("shell", "dumpsys", "power").match(/.*SCREEN_BRIGHT_WAKE_LOCK.*/g) ?? ["no"]).join().trim())
   await js("wake()"); await sleep(.5); shot("player")
   if (tv) await part("remote in the player", async () => {

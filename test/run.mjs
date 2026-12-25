@@ -8,7 +8,7 @@ import {tmpdir} from "node:os"
 const tv = process.argv[2] === "tv", APP = "io.github.jakethesnkae.watchcloud", HOST = "10.0.2.2:8000"
 const work = mkdtempSync(tmpdir() + "/media-"), pictures = new URL("pictures/", import.meta.url).pathname, notes = []
 mkdirSync(pictures, {recursive: true})
-const run = (cmd, ...args) => execFileSync(cmd, args, {maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"]})
+const run = (cmd, ...args) => execFileSync(cmd, args, {maxBuffer: 1 << 28, timeout: 120000, stdio: ["ignore", "pipe", "pipe"]})
 const adb = (...args) => run("adb", ...args).toString()
 const sleep = s => new Promise(ok => setTimeout(ok, s * 1000))
 const note = (what, value) => { console.log(what, value); notes.push(`${what}: ${value}`) }

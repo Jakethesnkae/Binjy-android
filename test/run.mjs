@@ -29,7 +29,7 @@ createServer((req, res) => {
   if (p === "/System/Info/Public") return json({ServerName: "Den", Version: "10.11"})
   if (p.endsWith("AuthenticateByName")) return json({AccessToken: "token", User: {Id: "u", Name: "jake"}})
   if (p === "/UserViews") return json({Items: [{Name: "Movies", Id: "m", CollectionType: "movies"}]})
-  if (p === "/Items") return json({Items: q.has("Ids") ? [film(q.get("Ids")[1])] : names.map((_, n) => film(n))})
+  if (p === "/Items") return json({Items: q.has("Ids") ? [film(+q.get("Ids")[1])] : names.map((_, n) => film(n))})
   if (p.endsWith("/PlaybackInfo")) return json({PlaySessionId: "s", MediaSources: [{Id: "m", SupportsDirectPlay: true, MediaStreams: [{Type: "Subtitle", Index: 2, Codec: "ass", DeliveryMethod: "External", DeliveryUrl: "/subtitles.ass"}]}]})
   if (p === "/subtitles.ass") return res.end(subtitles)
   if (picture && picture[2] !== "Logo") return res.end(readFileSync(`${work}/${picture[2] === "Primary" ? "p" : "w"}${picture[1]}.jpg`))

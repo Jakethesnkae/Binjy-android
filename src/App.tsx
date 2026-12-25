@@ -8,6 +8,8 @@ import {version} from "../package.json"
 import {addressOf, findBinjy} from "./address"
 import {BACK, PAGE} from "./page"
 
+const USUAL = "app.metadb.net"   // filled in the first time; anyone can type another
+
 /** Shows a Binjy full screen. Apart from asking for its address, everything on screen is Binjy's own page. */
 export default function App() {
   const [saved, setSaved] = useState<string | null>()   // undefined until it has been read
@@ -84,7 +86,7 @@ export default function App() {
     {panel && (lost && !asking ? <Panel title={`Can't reach ${at!.server}`} text={lost}>
       <Choice text="Try again" main onPress={() => open(at!.server)} />
       <Choice text="Change address" onPress={() => setAsking(true)} />
-    </Panel> : <Ask saved={saved ?? ""} done={server => { AsyncStorage.setItem("server", server).catch(() => {}); setSaved(server); open(server) }} />)}
+    </Panel> : <Ask saved={saved ?? USUAL} done={server => { AsyncStorage.setItem("server", server).catch(() => {}); setSaved(server); open(server) }} />)}
   </KeyboardAvoidingView></SafeAreaView></SafeAreaProvider>
 }
 
@@ -105,7 +107,7 @@ function Ask({saved, done}: {saved: string, done: (server: string) => void}) {
   }
   return <Panel title="Where is your Binjy?" text="Type the address you open it at in a browser." note={note}>
     <TextInput style={[look.field, on && look.on]} value={text} onChangeText={setText} onSubmitEditing={connect} autoFocus onFocus={() => setOn(true)} onBlur={() => setOn(false)}
-      placeholder="192.168.1.20:8000" placeholderTextColor="#8c8c8c" inputMode="url" returnKeyType="go" submitBehavior="submit" autoCapitalize="none" autoCorrect={false} autoComplete="off" accessibilityLabel="Address" />
+      selectTextOnFocus placeholder={USUAL} placeholderTextColor="#8c8c8c" inputMode="url" returnKeyType="go" submitBehavior="submit" autoCapitalize="none" autoCorrect={false} autoComplete="off" accessibilityLabel="Address" />
     <Choice text="Connect" main onPress={connect} />
   </Panel>
 }

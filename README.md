@@ -1,7 +1,7 @@
 # Binjy for Android and Android TV
 
-One app for phones, tablets and TVs. It asks for the address of your [Binjy](https://github.com/Jakethesnkae/Binjy)
-once, then shows it full screen.
+One app for phones, tablets and TVs. It starts with `app.metadb.net` filled in as the address, and any other
+[Binjy](https://github.com/Jakethesnkae/Binjy) works too. After that it opens full screen by itself.
 
 ## Install the test build
 

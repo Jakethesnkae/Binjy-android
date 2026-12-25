@@ -71,6 +71,9 @@ async function js(expression) {
     })
   } finally { ws.close() }
 }
+// Writes a problem down and goes on, so one run shows all of them.
+const problems = []
+const part = async (what, steps) => { try { await steps() } catch (e) { shot("problem-" + problems.length); problems.push(`${what}: ${e.message}`); note("PROBLEM", problems.at(-1)) } }
 const page = (what, expression, seconds) => until(what, () => js(expression), seconds)
 const start = () => adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity")
 const link = url => adb("shell", `am start -W -a android.intent.action.VIEW -d '${url}'`)
@@ -78,6 +81,8 @@ const FOCUS = "(a => a.ariaLabel || a.innerText || a.placeholder || a.tagName)(d
 
 try {
   await until("Watchcloud", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
+  // A new emulator restarts Google's own services for a while, and Android then closes every app that uses them.
+  await sleep(tv ? 120 : 30)
   adb("install", "-r", "watchcloud.apk")
   start()
 
@@ -125,31 +130,45 @@ try {
   await page("subtitles drawn in the page", `!!document.querySelector("canvas.JASSUB")`)
   note("screen stays on", (adb("shell", "dumpsys", "power").match(/.*SCREEN_BRIGHT_WAKE_LOCK.*/g) ?? ["no"]).join().trim())
   await js("wake()"); await sleep(.5); shot("player")
-  if (tv) {
+  if (tv) await part("remote in the player", async () => {
     const at = await js("video.currentTime")
     await press("right"); await page("a 10 second skip", `video.currentTime > ${at + 9}`)
     await press("ok"); await page("a pause", "video.paused")
     await press("ok"); await page("playing again", "!video.paused")
-  } else {
+  })
+  else await part("full screen", async () => {
     await js(`$("full").click()`); await page("full screen", "!!document.fullscreenElement && innerWidth > innerHeight")
     await sleep(2); await js("wake()"); await sleep(.5); shot("full")
-    await press("back"); await page("out of full screen, still watching", "!document.fullscreenElement && !box.hidden")
-  }
+    note("window", adb("shell", "dumpsys", "window").match(/mCurrentFocus=.*/)?.[0])
+    let presses = 0
+    while (await js("!!document.fullscreenElement") && presses++ < 3) { await press("back"); await sleep(3) }
+    note("Back presses to leave full screen", presses)
+    await page("out of full screen, still watching", "!document.fullscreenElement && !box.hidden", 5)
+  })
   // Leaving the app stops the sound.
-  await press("home"); await sleep(3); start(); await sleep(1)
-  const left = await js("video.currentTime"); note("back in the app", `${left.toFixed(1)} s, paused ${await js("video.paused")}`)
-  await press("back"); await page("the player closed", "box.hidden")
+  await part("leaving and coming back", async () => {
+    const before = await js("video.currentTime")
+    await press("home"); await sleep(8); start(); await sleep(1)
+    const after = await js("video.currentTime"); note("8 s away", `${before.toFixed(1)} to ${after.toFixed(1)}, paused ${await js("video.paused")}`)
+    if (after - before > 6) throw Error("the video went on without anyone watching")
+    await press("back"); await page("the player closed", "box.hidden", 10)
+  })
+  await js("box.hidden || $('close').click()")
 
   // A room, and links
+  await part("a room", async () => {
   await js(`getItem(home.rows[0].items[0].server, "f1").then(i => together(i))`)
   await page("a lobby", `!!document.querySelector(".lobby")`); await sleep(2); shot("room")
   if (!tv) {
     await js(`navigator.share({url: "https://example.com/#/room/X"})`); await until("Android's share sheet", () => /hooser|esolver/.test(inFront())); await sleep(1); shot("share"); await press("back")
   }
+  })
+  await part("links", async () => {
   link(`watchcloud:http://${HOST}/#/settings`); await page("a link to our own Watchcloud", `location.hash === "#/settings" && document.body.textContent.includes("Change Watchcloud")`)
   link("watchcloud:http://10.0.2.2:9001/#/room/X"); await sees("Open another Watchcloud"); await sleep(.5); shot("other"); await press("back")
   await js(`document.querySelector("a[href='watchcloud:servers']").click()`); await sees("Where is your Watchcloud"); await press("back")
   await until("the page again", () => js("document.visibilityState === 'visible'"))
+  })
 
   // Watchcloud is off, then on again, and the sign-in is still there
   adb("shell", "am", "force-stop", APP); watchcloud.kill(); await sleep(2)
@@ -159,7 +178,8 @@ try {
   await press(tv ? "ok" : "enter"); await page("still signed in", `document.querySelectorAll(".card").length > 5`)
 
   // Back leaves from the first page
-  await press("back"); await until("the app closed", () => !inFront().includes(APP))
+  await part("Back leaves the app", async () => { await press("back"); await until("the app closed", () => !inFront().includes(APP), 10) })
+  if (problems.length) throw Error(problems.join("\n"))
   console.log("::notice::" + notes.join("%0A"))
   watchcloud.kill(); process.exit()
 } catch (e) {

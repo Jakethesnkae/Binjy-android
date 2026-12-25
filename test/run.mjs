@@ -1,11 +1,11 @@
-// Uses the real app on a running emulator, against a real Watchcloud and a made-up Jellyfin: node test/run.mjs phone|tv
-// Expects ./watchcloud.apk, a built ./watchcloud/watchcloud, ffmpeg and adb.
+// Uses the real app on a running emulator, against a real Binjy and a made-up Jellyfin: node test/run.mjs phone|tv
+// Expects ./binjy.apk, a built ./binjy/binjy, ffmpeg and adb.
 import {execFileSync, spawn} from "node:child_process"
 import {createServer} from "node:http"
 import {mkdirSync, mkdtempSync, readFileSync} from "node:fs"
 import {tmpdir} from "node:os"
 
-const tv = process.argv[2] === "tv", APP = "io.github.jakethesnkae.watchcloud", HOST = "10.0.2.2:8000"
+const tv = process.argv[2] === "tv", APP = "io.github.jakethesnkae.binjy", HOST = "10.0.2.2:8000"
 const work = mkdtempSync(tmpdir() + "/media-"), pictures = new URL("pictures/", import.meta.url).pathname, notes = []
 mkdirSync(pictures, {recursive: true})
 const run = (cmd, ...args) => execFileSync(cmd, args, {maxBuffer: 1 << 28, timeout: 120000, stdio: ["ignore", "pipe", "pipe"]})
@@ -42,8 +42,8 @@ createServer((req, res) => {
   if (picture) { res.statusCode = 404; return res.end() }
   json({Items: []})
 }).listen(9001)
-const data = mkdtempSync(tmpdir() + "/data-"), startWatchcloud = () => spawn("./watchcloud", {cwd: "watchcloud", env: {...process.env, DATA_DIR: data, PORT: "8000"}, stdio: "inherit"})
-let watchcloud = startWatchcloud()
+const data = mkdtempSync(tmpdir() + "/data-"), startBinjy = () => spawn("./binjy", {cwd: "binjy", env: {...process.env, DATA_DIR: data, PORT: "8000"}, stdio: "inherit"})
+let binjy = startBinjy()
 
 // ---------- hands and eyes
 const KEYS = {home: 3, back: 4, up: 19, down: 20, left: 21, right: 22, ok: 23, enter: 66, delete: 67}
@@ -81,20 +81,20 @@ const link = url => adb("shell", `am start -W -a android.intent.action.VIEW -d '
 const FOCUS = "(a => a.ariaLabel || a.innerText || a.placeholder || a.tagName)(document.activeElement)"
 
 try {
-  await until("Watchcloud", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
+  await until("Binjy", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
   // A new emulator restarts Google's own services for a while, and Android then closes every app that uses them.
   await sleep(tv ? 120 : 30)
   adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  // Android's one-time tip about full screen, which takes the first Back
-  adb("install", "-r", "watchcloud.apk")
+  adb("install", "-r", "binjy.apk")
   start()
 
   // The address
-  await sees("Where is your Watchcloud")
+  await sees("Where is your Binjy")
   await type("10.0.2.2:9999"); await press("enter")
   await sees("No answer from")
   shot("address")
   await press(...Array(4).fill("delete")); await type("8000"); await press("enter")
-  await page("the first page", `document.querySelector(".gate h1")?.textContent === "Set up Watchcloud"`)
+  await page("the first page", `document.querySelector(".gate h1")?.textContent === "Set up Binjy"`)
   note("agent", await js("navigator.userAgent"))
   await sleep(1); shot("setup")
 
@@ -180,28 +180,28 @@ try {
   }
   })
   await part("links", async () => {
-  link(`watchcloud:http://${HOST}/#/settings`); await page("a link to our own Watchcloud", `location.hash === "#/settings" && document.body.textContent.includes("Change Watchcloud")`)
-  link("watchcloud:http://10.0.2.2:9001/#/room/X"); await sees("Open another Watchcloud"); await sleep(.5); shot("other"); await press("back")
-  await js(`document.querySelector("a[href='watchcloud:servers']").click()`); await sees("Where is your Watchcloud"); await press("back")
+  link(`binjy:http://${HOST}/#/settings`); await page("a link to our own Binjy", `location.hash === "#/settings" && document.body.textContent.includes("Change Binjy")`)
+  link("binjy:http://10.0.2.2:9001/#/room/X"); await sees("Open another Binjy"); await sleep(.5); shot("other"); await press("back")
+  await js(`document.querySelector("a[href='binjy:servers']").click()`); await sees("Where is your Binjy"); await press("back")
   await until("the page again", () => js("document.visibilityState === 'visible'"))
   })
 
-  // Watchcloud is off, then on again, and the sign-in is still there
-  adb("shell", "am", "force-stop", APP); watchcloud.kill(); await sleep(2)
+  // Binjy is off, then on again, and the sign-in is still there
+  adb("shell", "am", "force-stop", APP); binjy.kill(); await sleep(2)
   start(); await sees("reach http"); shot("lost")
-  watchcloud = startWatchcloud()
-  await until("Watchcloud", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
+  binjy = startBinjy()
+  await until("Binjy", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
   await press(tv ? "ok" : "enter"); await page("still signed in", `document.querySelectorAll(".card").length > 5`)
 
   // Back leaves from the first page
   await part("Back leaves the app", async () => { await press("back"); await until("the app closed", () => !inFront().includes(APP), 10) })
   if (problems.length) throw Error(problems.join("\n"))
   console.log("::notice::" + notes.join("%0A"))
-  watchcloud.kill(); process.exit()
+  binjy.kill(); process.exit()
 } catch (e) {
   shot("failed")
-  const crash = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|AndroidRuntime: (Caused|java|at io)|Fatal signal|Abort message|DEBUG *: +(#0\d|signal)|lowmemorykiller: Kill|chromium: .*FATAL|(died|Killing|crash).*watchcloud|watchcloud.*(died|crash)/i.test(l)).map(l => l.slice(19, 230)).slice(-25)
+  const crash = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|AndroidRuntime: (Caused|java|at io)|Fatal signal|Abort message|DEBUG *: +(#0\d|signal)|lowmemorykiller: Kill|chromium: .*FATAL|(died|Killing|crash).*binjy|binjy.*(died|crash)/i.test(l)).map(l => l.slice(19, 230)).slice(-25)
   const where = await js(`location.hash + " | " + ${FOCUS} + " | " + main.innerText.slice(0, 200)`).catch(() => inFront())
   console.log("::error::" + [e.message, where, ...crash, ...notes].join("%0A").replaceAll("\n", "%0A"))
-  watchcloud.kill(); process.exit(1)
+  binjy.kill(); process.exit(1)
 }

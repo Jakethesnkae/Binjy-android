@@ -1,4 +1,4 @@
-package io.github.jakethesnkae.watchcloud;
+package io.github.jakethesnkae.binjy;
 
 import static org.junit.Assert.assertEquals;
 

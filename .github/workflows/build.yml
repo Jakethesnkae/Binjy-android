@@ -55,6 +55,7 @@ jobs:
       - name: Use the app on a ${{matrix.kind}}
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          adb start-server  # makes the key the emulator will trust
           emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.txt 2>&1 &
           for n in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; pgrep -f 'avd test' > /dev/null && [ $n -lt 100 ] || { tail -8 emulator.txt | sed 's/^/::error::/'; exit 1; }; sleep 3; done
           node test/run.mjs ${{matrix.kind}}

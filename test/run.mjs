@@ -83,6 +83,7 @@ try {
   await until("Watchcloud", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
   // A new emulator restarts Google's own services for a while, and Android then closes every app that uses them.
   await sleep(tv ? 120 : 30)
+  adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  // Android's one-time tip about full screen, which takes the first Back
   adb("install", "-r", "watchcloud.apk")
   start()
 

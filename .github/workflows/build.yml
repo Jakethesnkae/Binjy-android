@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions: {contents: read}
 env:
+  ANDROID_AVD_HOME: /home/runner/avd  # the tools that make and start emulators don't agree on a place by themselves
   WATCHCLOUD: faster-video  # the Watchcloud branch to test against; main, once that has the TV remote
 jobs:
   build:
@@ -48,12 +49,14 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
           yes | sdkmanager --install emulator platform-tools '${{matrix.image}}' > sdk.txt 2>&1 || { sed 's/^/::error::/' sdk.txt | grep -iE 'warn|fail|error' | head -5; exit 1; }
+          mkdir -p $ANDROID_AVD_HOME
           echo no | avdmanager create avd -n test -k '${{matrix.image}}' -d ${{matrix.device}}
+          echo disk.dataPartition.size=4G >> $ANDROID_AVD_HOME/test.avd/config.ini
       - name: Use the app on a ${{matrix.kind}}
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
           emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.txt 2>&1 &
-          timeout 600 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done'
+          for n in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; pgrep -f 'avd test' > /dev/null && [ $n -lt 100 ] || { tail -8 emulator.txt | sed 's/^/::error::/'; exit 1; }; sleep 3; done
           node test/run.mjs ${{matrix.kind}}
       - uses: actions/upload-artifact@v7
         if: always()

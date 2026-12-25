@@ -92,8 +92,8 @@ try {
   // The address
   await sees("Where is your Binjy")
   await sees("app.metadb.net")
-  await type("10.0.2.2:9999"); await press("enter")   // takes the place of the usual address
-  await sees("No answer from")
+  await type("10.0.2.2:9999"); await press("enter")
+  await sees("No answer from http://10.0.2.2:9999")
   shot("address")
   await press(...Array(4).fill("delete")); await type("8000"); await press("enter")
   await page("the first page", `document.querySelector(".gate h1")?.textContent === "Set up Binjy"`)

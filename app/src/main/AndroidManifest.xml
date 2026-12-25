@@ -5,7 +5,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
-    <!-- Plain http is allowed because many people run Watchcloud at home without a certificate. -->
+    <!-- Plain http is allowed because many people run Binjy at home without a certificate. -->
     <application
         android:allowBackup="false"
         android:banner="@drawable/banner"
@@ -26,12 +26,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- "Open in the Watchcloud app" on invite links: watchcloud:https://address/#/room/… -->
+            <!-- "Open in the Binjy app" on invite links: binjy:https://address/#/room/… -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="watchcloud" />
+                <data android:scheme="binjy" />
             </intent-filter>
         </activity>
     </application>

@@ -6,7 +6,7 @@ on:
 permissions: {contents: read}
 env:
   ANDROID_AVD_HOME: /home/runner/avd  # the tools that make and start emulators don't agree on a place by themselves
-  WATCHCLOUD: main  # the Watchcloud branch to test against
+  BINJY: binjy  # the Binjy branch to test against
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -18,9 +18,9 @@ jobs:
       - name: Build and check
         run: |
           ./gradlew testDebugUnitTest lintDebug assembleDebug > log.txt 2>&1 || { tail -80 log.txt; grep -E 'error:|FAILED|wrong:|^> |Error:' log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
-          cp app/build/outputs/apk/debug/app-debug.apk watchcloud.apk
+          cp app/build/outputs/apk/debug/app-debug.apk binjy.apk
       - uses: actions/upload-artifact@v7
-        with: {name: apk, path: watchcloud.apk}
+        with: {name: apk, path: binjy.apk}
   try:
     needs: build
     runs-on: ubuntu-24.04
@@ -34,17 +34,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
-        with: {repository: Jakethesnkae/Watchcloud, ref: "${{env.WATCHCLOUD}}", path: watchcloud}
+        with: {repository: Jakethesnkae/Watchcloud, ref: "${{env.BINJY}}", path: binjy}
       - uses: actions/setup-node@v7
         with: {node-version: 24}
       - uses: actions/setup-go@v7
         with: {go-version: stable, cache: false}
       - uses: actions/download-artifact@v8
         with: {name: apk}
-      - name: Prepare Watchcloud and a ${{matrix.kind}}
+      - name: Prepare Binjy and a ${{matrix.kind}}
         run: |
           sudo apt-get update -q > /dev/null && sudo apt-get install -qy ffmpeg > /dev/null
-          (cd watchcloud && npm ci --prefix auth --omit=dev && go build -o watchcloud .)
+          (cd binjy && npm ci --prefix auth --omit=dev && go build -o binjy .)
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
@@ -75,5 +75,5 @@ jobs:
       - name: Replace the test build
         run: |
           gh release delete test --cleanup-tag --yes || true
-          gh release create test watchcloud.apk *.png --prerelease --target "$GITHUB_SHA" --title "Test build" \
+          gh release create test binjy.apk *.png --prerelease --target "$GITHUB_SHA" --title "Test build" \
             --notes "For phones, tablets and TVs with Android 8 or newer. The pictures are from this build's own test."

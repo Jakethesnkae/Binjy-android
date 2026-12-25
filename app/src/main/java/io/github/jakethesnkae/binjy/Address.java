@@ -1,4 +1,4 @@
-package io.github.jakethesnkae.watchcloud;
+package io.github.jakethesnkae.binjy;
 
 import java.net.URI;
 import java.net.URISyntaxException;

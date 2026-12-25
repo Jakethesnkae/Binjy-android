@@ -1,4 +1,4 @@
-package io.github.jakethesnkae.watchcloud;
+package io.github.jakethesnkae.binjy;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -38,7 +38,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
-/** Shows a Watchcloud full screen. Apart from asking for its address, everything on screen is Watchcloud's own page. */
+/** Shows a Binjy full screen. Apart from asking for its address, everything on screen is Binjy's own page. */
 public class MainActivity extends Activity {
     private SharedPreferences saved;
     private boolean tv;
@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);  // a room starts everyone's video by itself
         s.setAllowContentAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " WatchcloudApp/" + BuildConfig.VERSION_NAME + (tv ? " TV" : ""));
+        s.setUserAgentString(s.getUserAgentString() + " BinjyApp/" + BuildConfig.VERSION_NAME + (tv ? " TV" : ""));
         web.setWebViewClient(new Pages());
         web.setWebChromeClient(new Screen());
         root.addView(web, 0);
@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
         follow(intent);
     }
 
-    /** Opens watchcloud:https://address/#/room/… and says whether it was one of those. */
+    /** Opens binjy:https://address/#/room/… and says whether it was one of those. */
     private boolean follow(Intent intent) {
         Uri link = intent.getData();
         if (link == null) return false;
@@ -128,9 +128,9 @@ public class MainActivity extends Activity {
             Uri link = request.getUrl();
             String url = link.toString(), to = Address.of(url), host = link.getHost();
             boolean here = server.equals(Address.of(view.getUrl()));
-            if (!request.isForMainFrame()) return "watchcloud".equals(link.getScheme());
-            if ("watchcloud".equals(link.getScheme())) {
-                if (here) command(url.substring("watchcloud:".length()));
+            if (!request.isForMainFrame()) return "binjy".equals(link.getScheme());
+            if ("binjy".equals(link.getScheme())) {
+                if (here) command(url.substring("binjy:".length()));
                 return true;
             }
             // Connecting Plex goes through its own site and comes back.
@@ -253,7 +253,7 @@ public class MainActivity extends Activity {
             View mine = panel;
             new Thread(() -> {
                 String found = null;
-                int wrong = R.string.not_watchcloud;
+                int wrong = R.string.not_binjy;
                 try {
                     found = find(to);
                 } catch (IOException e) {
@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
         field.requestFocus();
     }
 
-    /** The address Watchcloud answers at, after any redirects, or null if it's something else. */
+    /** The address Binjy answers at, after any redirects, or null if it's something else. */
     private static String find(String to) throws IOException {
         for (int hops = 0; to != null && hops < 4; hops++) {
             HttpURLConnection c = (HttpURLConnection) new URL(to + "/api/auth/options").openConnection();

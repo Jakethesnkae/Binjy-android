@@ -6,7 +6,7 @@ on:
 permissions: {contents: read}
 env:
   ANDROID_AVD_HOME: /home/runner/avd  # the tools that make and start emulators don't agree on a place by themselves
-  BINJY: typescript  # the Binjy branch to test against
+  BINJY: main  # the Binjy branch to test against
 jobs:
   build:
     runs-on: ubuntu-24.04

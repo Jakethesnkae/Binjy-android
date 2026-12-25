@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
-        with: {repository: Jakethesnkae/Watchcloud, ref: "${{env.BINJY}}", path: binjy}
+        with: {repository: Jakethesnkae/Binjy, ref: "${{env.BINJY}}", path: binjy}
       - uses: actions/setup-node@v7
         with: {node-version: 24}
       - uses: actions/setup-go@v7

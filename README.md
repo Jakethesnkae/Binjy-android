@@ -1,11 +1,11 @@
 # Binjy for Android and Android TV
 
-One app for phones, tablets and TVs. It asks for the address of your [Binjy](https://github.com/Jakethesnkae/Watchcloud)
+One app for phones, tablets and TVs. It asks for the address of your [Binjy](https://github.com/Jakethesnkae/Binjy)
 once, then shows it full screen.
 
 ## Install the test build
 
-Download `binjy.apk` from [Releases](https://github.com/Jakethesnkae/Watchcloud-android/releases) and open it. Android asks once whether your
+Download `binjy.apk` from [Releases](https://github.com/Jakethesnkae/Binjy-android/releases) and open it. Android asks once whether your
 browser may install apps. It needs Android 8 or newer.
 
 On a TV, send the file over with an app such as *Send files to TV*, or run `adb install binjy.apk` from a computer.

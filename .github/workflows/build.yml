@@ -12,13 +12,22 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: 17}
       # Android only installs an update over the old app if both were signed with the same key.
       - uses: actions/cache@v6
         with: {path: ~/.android/debug.keystore, key: test-signing-key}
-      - name: Build and check
+      - name: Check and build
         run: |
-          ./gradlew testDebugUnitTest lintDebug assembleDebug > log.txt 2>&1 || { tail -80 log.txt; grep -E 'error:|FAILED|wrong:|^> |Error:' log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
-          cp app/build/outputs/apk/debug/app-debug.apk binjy.apk
+          npm ci && npm run check && npm test
+          npx expo prebuild -p android --no-install
+          [ -f ~/.android/debug.keystore ] || { mkdir -p ~/.android; keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 10000 -dname CN=Android; }
+          cp ~/.android/debug.keystore android/app/debug.keystore
+          (cd android && ./gradlew assembleRelease > ../log.txt 2>&1) || { tail -80 log.txt; grep -E 'error:|^e: |FAILED|wrong:|^> |Error:' log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+          cp android/app/build/outputs/apk/release/app-release.apk binjy.apk
+        env: {EXPO_NO_TELEMETRY: 1}
       - uses: actions/upload-artifact@v7
         with: {name: apk, path: binjy.apk}
   try:
@@ -59,7 +68,7 @@ jobs:
           emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.txt 2>&1 &
           PID=$!
           for n in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; kill -0 $PID && [ $n -lt 100 ] || { tail -8 emulator.txt | sed 's/^/::error::/'; exit 1; }; sleep 3; done
-          node test/run.mjs ${{matrix.kind}}
+          node test/run.ts ${{matrix.kind}}
       - uses: actions/upload-artifact@v7
         if: always()
         with: {name: "pictures-${{matrix.kind}}", path: "test/pictures/*.png"}

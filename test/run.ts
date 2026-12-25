@@ -1,35 +1,36 @@
-// Uses the real app on a running emulator, against a real Binjy and a made-up Jellyfin: node test/run.mjs phone|tv
+// Uses the real app on a running emulator, against a real Binjy and a made-up Jellyfin: node test/run.ts phone|tv
 // Expects ./binjy.apk, a built ./binjy/binjy, ffmpeg and adb.
 import {execFileSync, spawn} from "node:child_process"
 import {createServer} from "node:http"
-import {mkdirSync, mkdtempSync, readFileSync} from "node:fs"
+import {mkdirSync, mkdtempSync, readFileSync, statSync} from "node:fs"
 import {tmpdir} from "node:os"
 
 const tv = process.argv[2] === "tv", APP = "io.github.jakethesnkae.binjy", HOST = "10.0.2.2:8000"
-const work = mkdtempSync(tmpdir() + "/media-"), pictures = new URL("pictures/", import.meta.url).pathname, notes = []
+const work = mkdtempSync(tmpdir() + "/media-"), pictures = new URL("pictures/", import.meta.url).pathname, notes: string[] = []
 mkdirSync(pictures, {recursive: true})
-const run = (cmd, ...args) => execFileSync(cmd, args, {maxBuffer: 1 << 28, timeout: 120000, stdio: ["ignore", "pipe", "pipe"]})
-const adb = (...args) => run("adb", ...args).toString()
-const sleep = s => new Promise(ok => setTimeout(ok, s * 1000))
-const note = (what, value) => { console.log(what, value); notes.push(`${what}: ${value}`) }
+const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, {maxBuffer: 1 << 28, timeout: 120000, stdio: ["ignore", "pipe", "pipe"]})
+const adb = (...args: string[]) => run("adb", ...args).toString()
+const sleep = (s: number) => new Promise(ok => setTimeout(ok, s * 1000))
+const said = (e: unknown) => e instanceof Error ? e.message : String(e)
+const note = (what: string, value: unknown) => { console.log(what, value); notes.push(`${what}: ${value}`) }
 
 // ---------- something to watch
 const colors = [["1b2a5c", "f2a65a"], ["3a1c4d", "f7c8c8"], ["0f3d3e", "d8e59a"], ["40120f", "ffd166"], ["12263a", "9ad1d4"], ["2d1e4f", "e0aaff"]]
 const names = ["Harbor Lights", "Paper Moons", "The Long Orchard", "Night Ferry", "Copper Sky", "Glass Garden"]
-const ff = (...args) => run("ffmpeg", "-v", "error", "-y", ...args)
+const ff = (...args: string[]) => run("ffmpeg", "-v", "error", "-y", ...args)
 colors.forEach(([a, b], n) => { for (const [kind, size] of [["p", "400x600"], ["w", "1280x720"]]) ff("-f", "lavfi", "-i", `gradients=s=${size}:c0=0x${a}:c1=0x${b}:x0=0:y0=${size.split("x")[1]}:x1=0:y1=0`, "-frames:v", "1", `${work}/${kind}${n}.jpg`) })
 ff("-f", "lavfi", "-i", "gradients=s=1280x720:r=24:speed=0.02:c0=0x1b2a5c:c1=0x7a3b2e", "-f", "lavfi", "-i", "sine=440", "-t", "90", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", `${work}/film.mp4`)
 const subtitles = `[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Default,Arial,48,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,0,2,20,20,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:01:30.00,Default,,0,0,0,,I kept the light on for you.\n`
-const film = n => ({Id: "f" + n, Type: "Movie", Name: names[n], ProductionYear: 2020 + n, OfficialRating: "PG-13", RunTimeTicks: 9e8, Overview: "Two old friends reopen the harbor light and find that someone has kept it burning every winter since they left.",
+const film = (n: number) => ({Id: "f" + n, Type: "Movie", Name: names[n], ProductionYear: 2020 + n, OfficialRating: "PG-13", RunTimeTicks: 9e8, Overview: "Two old friends reopen the harbor light and find that someone has kept it burning every winter since they left.",
   MediaSources: [{Id: "m", DefaultAudioStreamIndex: 1, DefaultSubtitleStreamIndex: 2, MediaStreams: [{Type: "Audio", Index: 1, DisplayTitle: "English AAC"}, {Type: "Subtitle", Index: 2, DisplayTitle: "English ASS"}]}]})
 createServer((req, res) => {
-  const {pathname: p, searchParams: q} = new URL(req.url, "http://x"), json = d => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(d)) }
+  const {pathname: p, searchParams: q} = new URL(req.url!, "http://x"), json = (d: object) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(d)) }
   const picture = p.match(/^\/Items\/f(\d)\/Images\/(\w+)/)
   if (p === "/System/Info/Public") return json({ServerName: "Den", Version: "10.11"})
   if (p.endsWith("AuthenticateByName")) return json({AccessToken: "token", User: {Id: "u", Name: "jake"}})
   if (p === "/UserViews") return json({Items: [{Name: "Movies", Id: "m", CollectionType: "movies"}]})
-  if (p === "/Items") return json({Items: q.has("Ids") ? [film(+q.get("Ids")[1])] : names.map((_, n) => film(n))})
+  if (p === "/Items") return json({Items: q.has("Ids") ? [film(+q.get("Ids")![1])] : names.map((_, n) => film(n))})
   if (p.endsWith("/PlaybackInfo")) return json({PlaySessionId: "s", MediaSources: [{Id: "m", SupportsDirectPlay: true, MediaStreams: [{Type: "Subtitle", Index: 2, Codec: "ass", DeliveryMethod: "External", DeliveryUrl: "/subtitles.ass"}]}]})
   if (p === "/subtitles.ass") return res.end(subtitles)
   if (picture && picture[2] !== "Logo") return res.setHeader("Content-Type", "image/jpeg").end(readFileSync(`${work}/${picture[2] === "Primary" ? "p" : "w"}${picture[1]}.jpg`))
@@ -46,23 +47,23 @@ const data = mkdtempSync(tmpdir() + "/data-"), startBinjy = () => spawn("./binjy
 let binjy = startBinjy()
 
 // ---------- hands and eyes
-const KEYS = {home: 3, back: 4, up: 19, down: 20, left: 21, right: 22, ok: 23, enter: 66, delete: 67}
-const press = async (...keys) => { for (const k of keys) { adb("shell", "input", "keyevent", String(KEYS[k])); await sleep(.7) } }
-const type = async text => { adb("shell", "input", "text", text); await sleep(.7) }
-const shot = (name) => run("sh", "-c", `adb exec-out screencap -p > ${pictures}${process.argv[2]}-${name}.png`)
-async function until(what, check, seconds = 40) {
-  let last
-  for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(.5)) try { if (last = await check()) return last } catch (e) { last = e.message }
+const KEYS: Record<string, number> = {home: 3, back: 4, up: 19, down: 20, left: 21, right: 22, ok: 23, enter: 66, delete: 67}
+const press = async (...keys: string[]) => { for (const k of keys) { adb("shell", "input", "keyevent", String(KEYS[k])); await sleep(.7) } }
+const type = async (text: string) => { adb("shell", "input", "text", text); await sleep(.7) }
+const shot = (name: string) => run("sh", "-c", `adb exec-out screencap -p > ${pictures}${process.argv[2]}-${name}.png`)
+async function until<T>(what: string, check: () => T | Promise<T>, seconds = 40): Promise<T> {
+  let last: unknown
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(.5)) try { const got = await check(); if (got) return got; last = got } catch (e) { last = said(e) }
   throw Error(`Gave up waiting for: ${what} (${last})`)
 }
 // The words in the app's own screens, which aren't a web page.
-const sees = text => until(`"${text}" on screen`, () => { adb("shell", "uiautomator", "dump", "/sdcard/ui.xml"); return adb("shell", "cat", "/sdcard/ui.xml").includes(text) })
+const sees = (text: string) => until(`"${text}" on screen`, () => { adb("shell", "uiautomator", "dump", "/sdcard/ui.xml"); return adb("shell", "cat", "/sdcard/ui.xml").includes(text) })
 const keyboard = () => adb("shell", "dumpsys", "input_method").includes("mInputShown=true")
 const inFront = () => adb("shell", "dumpsys", "activity", "activities").match(/ResumedActivity.*/)?.[0] ?? ""
 // Runs something in the page, as if a finger had asked for it.
-async function js(expression) {
+async function js(expression: string): Promise<any> {
   adb("forward", "tcp:9333", "localabstract:webview_devtools_remote_" + adb("shell", "pidof", APP).trim())
-  const page = (await (await fetch("http://127.0.0.1:9333/json")).json()).find(t => t.type === "page"), ws = new WebSocket(page.webSocketDebuggerUrl)
+  const page = (await (await fetch("http://127.0.0.1:9333/json")).json()).find((t: {type: string}) => t.type === "page"), ws = new WebSocket(page.webSocketDebuggerUrl)
   try {
     return await new Promise((ok, no) => {
       const late = setTimeout(() => no(Error("the page didn't answer")), 15000)
@@ -73,11 +74,11 @@ async function js(expression) {
   } finally { ws.close() }
 }
 // Writes a problem down and goes on, so one run shows all of them.
-const problems = []
-const part = async (what, steps) => { try { await steps() } catch (e) { shot("problem-" + problems.length); problems.push(`${what}: ${e.message}`); note("PROBLEM", problems.at(-1)) } }
-const page = (what, expression, seconds) => until(what, () => js(expression), seconds)
+const problems: string[] = []
+const part = async (what: string, steps: () => Promise<void>) => { try { await steps() } catch (e) { shot("problem-" + problems.length); problems.push(`${what}: ${said(e)}`); note("PROBLEM", problems.at(-1)) } }
+const page = (what: string, expression: string, seconds?: number) => until(what, () => js(expression), seconds)
 const start = () => adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity")
-const link = url => adb("shell", `am start -W -a android.intent.action.VIEW -d '${url}'`)
+const link = (url: string) => adb("shell", `am start -W -a android.intent.action.VIEW -d '${url}'`)
 const FOCUS = "(a => a.ariaLabel || a.innerText || a.placeholder || a.tagName)(document.activeElement)"
 
 try {
@@ -86,6 +87,7 @@ try {
   await sleep(tv ? 120 : 30)
   adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  // Android's one-time tip about full screen, which takes the first Back
   adb("install", "-r", "binjy.apk")
+  note("app size", `${(statSync("binjy.apk").size / 1e6).toFixed(1)} MB`)
   start()
 
   // The address
@@ -138,7 +140,7 @@ try {
     const white = async () => {
       await js(`box.classList.add("quiet")`); await sleep(1); shot("subtitles")
       const grey = run("ffmpeg", "-v", "error", "-i", `${pictures}${process.argv[2]}-subtitles.png`, "-vf", tv ? "format=gray" : "crop=iw:ih*0.4:0:ih*0.3,format=gray", "-f", "rawvideo", "-")
-      return grey.reduce((n, v) => n + (v > 230), 0)
+      return grey.reduce((n: number, v: number) => n + Number(v > 230), 0)
     }
     await sleep(4)
     const seen = await white(); note("subtitles, white dots", seen)
@@ -200,8 +202,8 @@ try {
   binjy.kill(); process.exit()
 } catch (e) {
   shot("failed")
-  const crash = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|AndroidRuntime: (Caused|java|at io)|Fatal signal|Abort message|DEBUG *: +(#0\d|signal)|lowmemorykiller: Kill|chromium: .*FATAL|(died|Killing|crash).*binjy|binjy.*(died|crash)/i.test(l)).map(l => l.slice(19, 230)).slice(-25)
+  const crash = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|AndroidRuntime: (Caused|java|com\.facebook|at io)|ReactNativeJS|Fatal signal|Abort message|DEBUG *: +(#0\d|signal)|lowmemorykiller: Kill|chromium: .*FATAL|(died|Killing|crash).*binjy|binjy.*(died|crash)/i.test(l)).map(l => l.slice(19, 230)).slice(-25)
   const where = await js(`location.hash + " | " + ${FOCUS} + " | " + main.innerText.slice(0, 200)`).catch(() => inFront())
-  console.log("::error::" + [e.message, where, ...crash, ...notes].join("%0A").replaceAll("\n", "%0A"))
+  console.log("::error::" + [said(e), where, ...crash, ...notes].join("%0A").replaceAll("\n", "%0A"))
   binjy.kill(); process.exit(1)
 }

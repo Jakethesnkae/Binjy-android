@@ -26,7 +26,17 @@ the same network could read what's sent, so use `https` outside your home.
 
 ## Build it yourself
 
-With JDK 17 or newer and the Android SDK: `./gradlew assembleDebug`, or open the folder in Android Studio.
+The app is written in TypeScript with React Native. Expo makes the Android project, Java included, from `app.config.ts` whenever it's needed, so it isn't
+kept here. With Node 24, JDK 17 and the Android SDK:
 
-GitHub builds every change to `main` and uses the app on an emulated phone and TV (`test/run.mjs`), against a real Binjy and a made-up Jellyfin.
+```sh
+npm ci
+npx expo run:android --variant release
+```
+
+- `src/App.tsx`: the address screen, links and the Back key
+- `src/page.ts`: what the app adds to Binjy's page
+- `src/address.ts`: which addresses are accepted, and whether Binjy answers there
+
+GitHub builds every change to `main` and uses the app on an emulated phone and TV (`test/run.ts`), against a real Binjy and a made-up Jellyfin.
 If all of that works, the build replaces the one under Releases.

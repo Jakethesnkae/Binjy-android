@@ -32,7 +32,7 @@ createServer((req, res) => {
   if (p === "/Items") return json({Items: q.has("Ids") ? [film(+q.get("Ids")[1])] : names.map((_, n) => film(n))})
   if (p.endsWith("/PlaybackInfo")) return json({PlaySessionId: "s", MediaSources: [{Id: "m", SupportsDirectPlay: true, MediaStreams: [{Type: "Subtitle", Index: 2, Codec: "ass", DeliveryMethod: "External", DeliveryUrl: "/subtitles.ass"}]}]})
   if (p === "/subtitles.ass") return res.end(subtitles)
-  if (picture && picture[2] !== "Logo") return res.end(readFileSync(`${work}/${picture[2] === "Primary" ? "p" : "w"}${picture[1]}.jpg`))
+  if (picture && picture[2] !== "Logo") return res.setHeader("Content-Type", "image/jpeg").end(readFileSync(`${work}/${picture[2] === "Primary" ? "p" : "w"}${picture[1]}.jpg`))
   if (p.endsWith("/stream")) {
     const all = readFileSync(work + "/film.mp4"), [, from, to] = req.headers.range?.match(/bytes=(\d+)-(\d*)/) ?? [], end = to ? +to : all.length - 1
     res.setHeader("Content-Type", "video/mp4"); res.setHeader("Accept-Ranges", "bytes")
@@ -164,7 +164,7 @@ try {
   watchcloud.kill(); process.exit()
 } catch (e) {
   shot("failed")
-  const crash = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|AndroidRuntime: (Caused|java|at io)/.test(l)).slice(0, 8)
+  const crash = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|AndroidRuntime: (Caused|java|at io)|Fatal signal|Abort message|DEBUG *: +(#0\d|signal)|lowmemorykiller: Kill|chromium: .*FATAL|(died|Killing|crash).*watchcloud|watchcloud.*(died|crash)/i.test(l)).map(l => l.slice(19, 230)).slice(-25)
   const where = await js(`location.hash + " | " + ${FOCUS} + " | " + main.innerText.slice(0, 200)`).catch(() => inFront())
   console.log("::error::" + [e.message, where, ...crash, ...notes].join("%0A").replaceAll("\n", "%0A"))
   watchcloud.kill(); process.exit(1)

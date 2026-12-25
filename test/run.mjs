@@ -57,6 +57,7 @@ async function until(what, check, seconds = 40) {
 }
 // The words in the app's own screens, which aren't a web page.
 const sees = text => until(`"${text}" on screen`, () => { adb("shell", "uiautomator", "dump", "/sdcard/ui.xml"); return adb("shell", "cat", "/sdcard/ui.xml").includes(text) })
+const keyboard = () => adb("shell", "dumpsys", "input_method").includes("mInputShown=true")
 const inFront = () => adb("shell", "dumpsys", "activity", "activities").match(/ResumedActivity.*/)?.[0] ?? ""
 // Runs something in the page, as if a finger had asked for it.
 async function js(expression) {
@@ -101,13 +102,17 @@ try {
   if (tv) {
     note("remote starts on", await js("document.activeElement.autocomplete"))
     await press("ok"); await sleep(1.5)
-    note("keyboard after OK", adb("shell", "dumpsys", "input_method").match(/mInputShown=\w+/)?.[0]); shot("keyboard")
-    note("message", await js(`document.querySelector(".gate .bad").textContent || "none"`))
-    if (adb("shell", "dumpsys", "input_method").includes("mInputShown=true")) await press("back")
+    if (!keyboard()) throw Error("OK on a text field must open the keyboard")
+    shot("keyboard"); await press("back")
+    await js(`window.keys = []; addEventListener("keyup", e => keys.push(e.key)); 0`)
   }
   for (const [n, text] of ["jake", "jake@example.com", "correct-horse-9"].entries()) {
     if (tv) { if (n) await press("down") } else await js(`document.querySelectorAll(".gate input")[${n}].focus()`)
     await type(text)
+    if (!tv) continue
+    const open = keyboard()
+    if (open) await press("back")   // while it's open, the arrows move around in the keyboard
+    note("typing", `${await js("document.activeElement.autocomplete + ' ' + keys.splice(0).slice(-4)")}, keyboard was ${open ? "open" : "closed"}, now ${keyboard() ? "open" : "closed"}`)
   }
   note("typed", await js(`[...document.querySelectorAll(".gate input")].map(i => i.value).join(" ")`))
   await press(...(tv ? ["down", "ok"] : ["enter"]))

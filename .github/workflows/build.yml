@@ -47,7 +47,6 @@ jobs:
       matrix:
         include:
           - {kind: phone, image: system-images;android-35;google_apis;x86_64, device: pixel_6}
-          - {kind: phone, image: system-images;android-35;google_apis;x86_64, device: pixel_6, trial: restart}
           - {kind: tv, image: system-images;android-34;android-tv;x86, device: tv_1080p}
     steps:
       - uses: actions/checkout@v7
@@ -77,10 +76,10 @@ jobs:
           emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.txt 2>&1 &
           PID=$!
           for n in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; kill -0 $PID && [ $n -lt 100 ] || { tail -8 emulator.txt | sed 's/^/::error::/'; exit 1; }; sleep 3; done
-          TRIAL=${{matrix.trial}} node test/run.ts ${{matrix.kind}}
+          node test/run.ts ${{matrix.kind}}
       - uses: actions/upload-artifact@v7
         if: always()
-        with: {name: "pictures-${{matrix.kind}}${{matrix.trial}}", path: "test/pictures/*.png"}
+        with: {name: "pictures-${{matrix.kind}}", path: "test/pictures/*.png"}
   publish:
     if: github.ref == 'refs/heads/main'
     needs: try

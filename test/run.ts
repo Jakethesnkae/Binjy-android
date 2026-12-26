@@ -155,7 +155,7 @@ try {
     // Drawing them takes a slow device a while the first time.
     const from = Date.now(); let seen = 0
     while ((seen = await white()) < 300 && Date.now() - from < 30000) await sleep(1)
-    note("subtitles", `${seen} white dots after ${Math.round((Date.now() - from) / 1000)} s, at ${(await js("video.currentTime")).toFixed(1)} s, ${await js(`$("people").textContent + " " + logs.slice(-3).join(" ")`)}`)
+    note("subtitles", `${seen} white dots after ${Math.round((Date.now() - from) / 1000)} s, at ${(await js("video.currentTime")).toFixed(1)} s, ${await js(`[video.paused, video.readyState, video.networkState, video.playbackRate, video.error?.message, [...Array(video.buffered.length).keys()].map(i => video.buffered.start(i).toFixed(1) + "-" + video.buffered.end(i).toFixed(1)), JSON.stringify(video.getVideoPlaybackQuality()), document.querySelectorAll("canvas").length, typeof logs === "undefined" ? "" : logs.slice(-4).join(" / ")].join(", ")`)}`)
     if (seen < 300) throw Error("no subtitles on screen")
   })
   note("screen stays on", (adb("shell", "dumpsys", "power").match(/.*SCREEN_BRIGHT_WAKE_LOCK.*/g) ?? ["no"]).join().trim())

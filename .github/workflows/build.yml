@@ -47,11 +47,16 @@ jobs:
       matrix:
         include:
           - {kind: phone, image: system-images;android-35;google_apis;x86_64, device: pixel_6}
+          - {kind: phone, image: system-images;android-35;google_apis;x86_64, device: pixel_6, at: d095aad}
+          - {kind: phone, image: system-images;android-35;google_apis;x86_64, device: pixel_6, at: 4e19756}
+          - {kind: phone, image: system-images;android-35;google_apis;x86_64, device: pixel_6, at: fc5870f}
           - {kind: tv, image: system-images;android-34;android-tv;x86, device: tv_1080p}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
-        with: {repository: Jakethesnkae/Binjy, ref: "${{env.BINJY}}", path: binjy}
+        with: {repository: Jakethesnkae/Binjy, ref: "${{env.BINJY}}", path: binjy, fetch-depth: 0}
+      - if: matrix.at   # looking for the change that stopped the video on phones
+        run: git -C binjy checkout -q ${{matrix.at}}
       - uses: actions/setup-node@v7
         with: {node-version: 24}
       - uses: actions/setup-go@v7
@@ -79,7 +84,7 @@ jobs:
           node test/run.ts ${{matrix.kind}}
       - uses: actions/upload-artifact@v7
         if: always()
-        with: {name: "pictures-${{matrix.kind}}", path: "test/pictures/*.png"}
+        with: {name: "pictures-${{matrix.kind}}${{matrix.at}}", path: "test/pictures/*.png"}
   publish:
     if: github.ref == 'refs/heads/main'
     needs: try

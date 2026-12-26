@@ -130,6 +130,7 @@ try {
   await page("an empty home page", `document.body.textContent.includes("Add your first server")`)
   await js(`api("/api/connect", {type: "jellyfin", address: "http://127.0.0.1:9001", username: "jake", password: "x"}).then(() => location.reload())`)
   await page("titles", `document.querySelectorAll(".card").length > 5 && !!document.querySelector(".scene")`)
+  if (process.env.TRIAL === "restart") { adb("shell", "am", "force-stop", APP); await sleep(2); start(); await page("titles again", `document.querySelectorAll(".card").length > 5`) }   // does the first, failed page slow the video down?
   await sleep(3); shot("home")
 
   // Watching

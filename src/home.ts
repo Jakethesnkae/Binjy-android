@@ -4,7 +4,7 @@ let last = {at: -Infinity, found: Promise.resolve<{address: string}[]>([])}
 /** What answered on the network lately, so a film doesn't wait for it every time. */
 export const heard = () => { if (performance.now() - last.at > 300000) last = {at: performance.now(), found: near().catch(() => [])}; return last.found }
 
-const PRIVATE = /^https?:\/\/(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))(\.\d+)+(:\d+)?(\/[\w./-]*)?$/i
+const PRIVATE = /^(https?:\/\/(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))(\.\d+)+(:\d+)?(\/[\w./-]*)?|https:\/\/(10-\d+|192-168|172-(1[6-9]|2\d|3[01]))-\d+-\d+\.[0-9a-f]+\.plex\.direct(:\d+)?)$/i   // Plex has names for such addresses, for servers that only take secure connections
 const INFO = "/System/Info/Public"
 /** fetch that gives up in time. React Native has no AbortSignal.timeout. */
 async function get<T>(url: string, wait: number, read: (r: Response) => Promise<T>, more: RequestInit = {}) {
@@ -38,7 +38,7 @@ const MOST = 16 << 20   // Binjy takes no more, because films don't go this way
 /** Asks a server on this network what Binjy, which runs somewhere else, wants to know from it. Status 0: it isn't here. The answer's data is base64. */
 export async function carry(o: {id?: unknown, tried?: unknown, method?: unknown, path?: unknown, headers?: unknown, body?: unknown}) {
   const at = await home(o), method = String(o.method), path = String(o.path)
-  if (!at || !["GET", "POST", "DELETE"].includes(method) || !path.startsWith("/")) return {status: 0}
+  if (!at || !["GET", "POST", "PUT", "DELETE"].includes(method) || !path.startsWith("/")) return {status: 0}
   const headers = Object.fromEntries(Object.entries(o.headers ?? {}).filter(([k, v]) => /^(accept|authorization|content-type|range|user-agent|x-[\w-]+)$/i.test(k) && typeof v === "string")) as Record<string, string>
   // React Native loads an answer whole before it tells the size, so whole films are turned away by their address. Pieces of one are fine.
   if (/^\/videos\/[^/]+\/stream/i.test(path) && !/^bytes=\d+-\d+$/.test(headers.Range ?? "")) return {status: 413}

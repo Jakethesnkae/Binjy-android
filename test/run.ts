@@ -238,6 +238,8 @@ try {
     // What Binjy would ask if it couldn't reach this server: words and a picture, and nothing from a server with another id.
     const carried = (o: object) => js(`OWN.carry(${JSON.stringify({id: "den-12345", tried: ["http://10.0.2.2:9001"], method: "GET", headers: {}, ...o})}).then(g => [g.status, g.type, atob(g.data ?? "").length].join())`)
     const [words1, picture1, other] = [await carried({path: "/UserViews"}), await carried({path: "/Items/f1/Images/Primary"}), await carried({path: "/UserViews", id: "not-this-one"})]
+    const [part, whole] = [await carried({path: "/Videos/f3/stream", headers: {Range: "bytes=1000-9999"}}), await carried({path: "/Videos/f3/stream"})]
+    if (!part.startsWith("206,") || !part.endsWith(",9000") || !whole.startsWith("413,")) throw Error(`a piece of a film: ${part}, a whole one: ${whole}`)
     note("carried for Binjy", [words1, picture1, other].join(" | ")); note("who", await js(`OWN.who("10.0.2.2:9001").then(w => JSON.stringify(w))`))
     if (!/^200,application\/json,\d\d/.test(words1) || !/^200,image\/jpeg,\d{4}/.test(picture1) || !other.startsWith("0,")) throw Error("the app can't ask the server at home for Binjy")
     await js(`setPref("stats", false)`)

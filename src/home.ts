@@ -39,9 +39,9 @@ const MOST = 16 << 20   // Binjy takes no more, because films don't go this way
 export async function carry(o: {id?: unknown, tried?: unknown, method?: unknown, path?: unknown, headers?: unknown, body?: unknown}) {
   const at = await home(o), method = String(o.method), path = String(o.path)
   if (!at || !["GET", "POST", "DELETE"].includes(method) || !path.startsWith("/")) return {status: 0}
-  const headers = Object.fromEntries(Object.entries(o.headers ?? {}).filter(([k, v]) => /^(accept|authorization|content-type|range|user-agent|x-[\w-]+)$/i.test(k) && typeof v === "string"))
-  // React Native loads an answer whole before it tells the size, so whole films are turned away by their address.
-  if (/^\/videos\/[^/]+\/stream/i.test(path)) return {status: 413}
+  const headers = Object.fromEntries(Object.entries(o.headers ?? {}).filter(([k, v]) => /^(accept|authorization|content-type|range|user-agent|x-[\w-]+)$/i.test(k) && typeof v === "string")) as Record<string, string>
+  // React Native loads an answer whole before it tells the size, so whole films are turned away by their address. Pieces of one are fine.
+  if (/^\/videos\/[^/]+\/stream/i.test(path) && !/^bytes=\d+-\d+$/.test(headers.Range ?? "")) return {status: 413}
   return get(at + path, 18000, async r => {
     if (Number(r.headers.get("content-length")) > MOST) return {status: 413}
     const blob = await r.blob(), data = await new Promise<string>((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(",")[1] ?? ""); f.onerror = () => no(f.error); f.readAsDataURL(blob) })

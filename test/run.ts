@@ -58,6 +58,11 @@ async function until<T>(what: string, check: () => T | Promise<T>, seconds = 40)
 }
 // The words in the app's own screens, which aren't a web page.
 const sees = (text: string) => until(`"${text}" on screen`, () => { adb("shell", "uiautomator", "dump", "/sdcard/ui.xml"); return adb("shell", "cat", "/sdcard/ui.xml").includes(text) })
+async function tap(text: string) {
+  await sees(text)
+  const [x1, y1, x2, y2] = adb("shell", "cat", "/sdcard/ui.xml").match(new RegExp(`text="${text}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`))!.slice(1).map(Number)
+  adb("shell", "input", "tap", String((x1 + x2) / 2 | 0), String((y1 + y2) / 2 | 0)); await sleep(.7)
+}
 const keyboard = () => adb("shell", "dumpsys", "input_method").includes("mInputShown=true")
 const inFront = () => adb("shell", "dumpsys", "activity", "activities").match(/ResumedActivity.*/)?.[0] ?? ""
 // Runs something in the page, as if a finger had asked for it.
@@ -87,10 +92,14 @@ try {
   await sleep(tv ? 120 : 30)
   adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  // Android's one-time tip about full screen, which takes the first Back
   adb("install", "-r", "tested.apk")
-  start()
 
-  // The address
-  await sees("Where is your Binjy")
+  // It opens the usual address by itself. Nothing on the internet answers here, so the test doesn't depend on the real one.
+  adb("shell", "settings", "put", "global", "http_proxy", "127.0.0.1:1")
+  start(); await sees("reach https://app.metadb.net"); shot("first")
+  adb("shell", "settings", "put", "global", "http_proxy", ":0")
+
+  // Another address
+  await tap("Change address"); await sees("Where is your Binjy")
   await sees("app.metadb.net")
   await type("10.0.2.2:9999"); await press("enter")
   await sees("No answer from http://10.0.2.2:9999")

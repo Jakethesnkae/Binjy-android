@@ -8,11 +8,11 @@ import {version} from "../package.json"
 import {addressOf, findBinjy} from "./address"
 import {BACK, PAGE} from "./page"
 
-const USUAL = "app.metadb.net"   // where Connect goes when nothing is typed
+const USUAL = "https://app.metadb.net"   // what the app opens, until someone changes it to a Binjy of their own
 
 /** Shows a Binjy full screen. Apart from asking for its address, everything on screen is Binjy's own page. */
 export default function App() {
-  const [saved, setSaved] = useState<string | null>()   // undefined until it has been read
+  const [saved, setSaved] = useState<string>()   // undefined until it has been read
   const [at, setAt] = useState<{server: string, url: string, turn: number}>()   // what the page shows; a new turn starts it afresh
   const [asking, setAsking] = useState(false)
   const [lost, setLost] = useState("")
@@ -32,7 +32,7 @@ export default function App() {
     else Alert.alert("Open another Binjy?", `This link goes to ${server}. Only continue if you know who sent it.`, [{text: "Cancel", style: "cancel"}, {text: "Open", onPress: () => open(server, url)}], {cancelable: true})
     return server === saved
   }
-  useEffect(() => { AsyncStorage.getItem("server").catch(() => null).then(setSaved) }, [])
+  useEffect(() => { AsyncStorage.getItem("server").catch(() => null).then(s => setSaved(s ?? USUAL)) }, [])
   useEffect(() => {
     if (saved === undefined) return
     Linking.getInitialURL().catch(() => null).then(link => { if (!follow(link) && saved) open(saved) })
@@ -66,7 +66,7 @@ export default function App() {
     return false
   }
 
-  const panel = asking || !!lost || saved === null && !at
+  const panel = asking || !!lost
   useEffect(() => { if (at && !panel) web.current?.requestFocus() }, [at, panel])   // so a remote's keys reach the page
   return <SafeAreaProvider style={look.ground}><SafeAreaView style={look.fill}><KeyboardAvoidingView style={look.fill} behavior="padding">
     <StatusBar barStyle="light-content" />
@@ -86,7 +86,7 @@ export default function App() {
     {panel && (lost && !asking ? <Panel title={`Can't reach ${at!.server}`} text={lost}>
       <Choice text="Try again" main onPress={() => open(at!.server)} />
       <Choice text="Change address" onPress={() => setAsking(true)} />
-    </Panel> : <Ask saved={saved ?? ""} done={server => { AsyncStorage.setItem("server", server).catch(() => {}); setSaved(server); open(server) }} />)}
+    </Panel> : <Ask saved={saved && saved !== USUAL ? saved : ""} done={server => { AsyncStorage.setItem("server", server).catch(() => {}); setSaved(server); open(server) }} />)}
   </KeyboardAvoidingView></SafeAreaView></SafeAreaProvider>
 }
 
@@ -105,9 +105,9 @@ function Ask({saved, done}: {saved: string, done: (server: string) => void}) {
     setBusy(false)
     if (found) done(found); else setNote(sorry)
   }
-  return <Panel title="Where is your Binjy?" text={`Press Connect for ${USUAL}, or type another address.`} note={note}>
+  return <Panel title="Where is your Binjy?" text={`Press Connect for ${USUAL.slice(8)}, or type another address.`} note={note}>
     <TextInput style={[look.field, on && look.on]} value={text} onChangeText={setText} onSubmitEditing={connect} autoFocus onFocus={() => setOn(true)} onBlur={() => setOn(false)}
-      placeholder={USUAL} placeholderTextColor="#8c8c8c" inputMode="url" returnKeyType="go" submitBehavior="submit" autoCapitalize="none" autoCorrect={false} autoComplete="off" accessibilityLabel="Address" />
+      placeholder={USUAL.slice(8)} placeholderTextColor="#8c8c8c" inputMode="url" returnKeyType="go" submitBehavior="submit" autoCapitalize="none" autoCorrect={false} autoComplete="off" accessibilityLabel="Address" />
     <Choice text="Connect" main onPress={connect} />
   </Panel>
 }

@@ -172,6 +172,22 @@ try {
   else await part("full screen", async () => {
     await js(`$("full").click()`); await page("full screen", "!!document.fullscreenElement && innerWidth > innerHeight")
     await sleep(2); await js("wake()"); await sleep(.5); shot("full")
+    // The menus must really be on the screen there, not only in the page. A finger opens one, and the picture has to change.
+    const look = (name: string) => { shot(name); return run("ffmpeg", "-v", "error", "-i", `${pictures}${process.argv[2]}-${name}.png`, "-vf", "scale=60:28,format=gray", "-f", "rawvideo", "-") }
+    await js("video.pause()"); await sleep(1); const before = look("menu-before")
+    // How it was until December 25, 2026: a dialog on top of the page. Kept as a note, in case Android's browser learns it.
+    await js(`(d => { d.id = "old"; d.textContent = "x"; d.style.cssText = "width:80vw;height:80vh;background:#fff"; document.body.append(d); d.showModal() })(document.createElement("dialog")); 0`); await sleep(1)
+    const old = look("menu-old"); note("a dialog on top of the page in full screen", `${Math.round(old.filter((v: number, n: number) => Math.abs(v - before[n]) > 12).length / old.length * 100)}% of the screen changed`)
+    await js(`document.querySelector("#old").remove(); 0`); await sleep(.5)
+    const [x, y] = await js(`(r => [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio])($("quality").getBoundingClientRect())`)
+    adb("shell", "input", "tap", String(Math.round(x)), String(Math.round(y))); await sleep(1.5)
+    const open = await js(`document.querySelector("dialog[open] h2")?.textContent ?? "none"`), after = look("menu"), changed = after.filter((v: number, n: number) => Math.abs(v - before[n]) > 12).length / after.length
+    note("menu in full screen", `${open}, ${Math.round(changed * 100)}% of the screen changed`)
+    if (open !== "Quality" || changed < .1) throw Error("the quality menu doesn't show in full screen")
+    await press("back"); await sleep(1)
+    if (await js(`!!document.querySelector("dialog[open]") || !document.fullscreenElement`)) note("Back with a menu open", "left more than the menu")
+    if (!await js("!!document.fullscreenElement")) { await js(`$("full").click()`); await sleep(2) }
+    await js("video.play()")
     note("window", adb("shell", "dumpsys", "window").match(/mCurrentFocus=.*/)?.[0])
     let presses = 0
     while (await js("!!document.fullscreenElement") && presses++ < 3) { await press("back"); await sleep(3) }

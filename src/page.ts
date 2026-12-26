@@ -16,5 +16,5 @@ export const PAGE = `(() => {
   })
 })(); true`
 
-// The Back key: out of full screen, then whatever Binjy has open, and only then the page before or out of the app.
-export const BACK = `(document.fullscreenElement ? document.exitFullscreen() : typeof appBack === "function" && appBack()) || ReactNativeWebView.postMessage("back"); true`
+// The Back key: closes an open menu, then out of full screen, then whatever Binjy has open, and only then the page before or out of the app.
+export const BACK = `(document.fullscreenElement && !document.querySelector("dialog[open]") ? document.exitFullscreen() : typeof appBack === "function" && appBack()) || ReactNativeWebView.postMessage("back"); true`

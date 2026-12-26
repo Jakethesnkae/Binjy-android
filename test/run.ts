@@ -152,8 +152,10 @@ try {
       const grey = run("ffmpeg", "-v", "error", "-i", `${pictures}${process.argv[2]}-subtitles.png`, "-vf", tv ? "format=gray" : "crop=iw:ih*0.4:0:ih*0.3,format=gray", "-f", "rawvideo", "-")
       return grey.reduce((n: number, v: number) => n + Number(v > 230), 0)
     }
-    await sleep(4)
-    const seen = await white(); note("subtitles, white dots", seen)
+    // Drawing them takes a slow device a while the first time.
+    const from = Date.now(); let seen = 0
+    while ((seen = await white()) < 300 && Date.now() - from < 30000) await sleep(1)
+    note("subtitles", `${seen} white dots after ${Math.round((Date.now() - from) / 1000)} s, at ${(await js("video.currentTime")).toFixed(1)} s, ${await js(`$("people").textContent + " " + logs.slice(-3).join(" ")`)}`)
     if (seen < 300) throw Error("no subtitles on screen")
   })
   note("screen stays on", (adb("shell", "dumpsys", "power").match(/.*SCREEN_BRIGHT_WAKE_LOCK.*/g) ?? ["no"]).join().trim())

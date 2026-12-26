@@ -91,6 +91,7 @@ jobs:
         with: {pattern: "{apk,pictures-*}", merge-multiple: true}
       - name: Replace the test build
         run: |
-          gh release delete test --cleanup-tag --yes || true
-          gh release create test binjy.apk *.png --prerelease --target "$GITHUB_SHA" --title "Test build" \
+          # Replaces the files one by one, so the download is never gone, even when this step fails.
+          gh release view test >/dev/null 2>&1 || gh release create test --prerelease --target "$GITHUB_SHA" --title "Test build" \
             --notes "For phones, tablets and TVs with Android 8 or newer. The pictures are from this build's own test."
+          gh release upload test binjy.apk *.png --clobber

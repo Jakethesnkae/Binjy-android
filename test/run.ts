@@ -235,6 +235,6 @@ try {
   shot("failed")
   const crash = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|AndroidRuntime: (Caused|java|com\.facebook|at io)|ReactNativeJS|Fatal signal|Abort message|DEBUG *: +(#0\d|signal)|lowmemorykiller: Kill|chromium: .*FATAL|RNCWebViewClient|cr_ChildProc|Renderer process|webview_service|WebView.*(killed|crash|died)|(died|Killing|crash).*(binjy|webview)|binjy.*(died|crash)/i.test(l)).map(l => l.slice(19, 230)).slice(-30)
   const where = await js(`"page is " + Math.round((Date.now() - performance.timeOrigin) / 1000) + " s old, " + history.length + " back, box " + box.hidden + ", " + $("people").textContent + " | " + location.hash + " | " + ${FOCUS} + " | " + main.innerText.slice(0, 200)`).catch(() => inFront())
-  console.log("::error::" + [said(e), where, ...crash, ...notes].join("%0A").replaceAll("\n", "%0A"))
+  console.log("::error::" + [said(e), ...notes, where, ...crash].join("%0A").replaceAll("\n", "%0A"))
   binjy.kill(); process.exit(1)
 }

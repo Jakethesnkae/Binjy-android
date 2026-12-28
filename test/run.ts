@@ -175,7 +175,7 @@ try {
     await press("right", "right"); await sleep(1); shot("rows")
     note("card", await js(FOCUS)); await press("ok")
   } else await js(`document.querySelectorAll(".card")[2].click()`)
-  await page("the title's page", `location.hash.includes("/item/") && !!document.querySelector(".pick")`)
+  await page("the title's page", `location.hash.includes("/item/") && !!document.querySelector(".specs select")`)
   await sleep(2); shot("title")
   if (tv && await js(FOCUS) !== "Play") throw Error("the remote is on " + await js(FOCUS) + " instead of Play")
   await (tv ? press("ok") : js(`document.querySelector(".acts .main").click()`))

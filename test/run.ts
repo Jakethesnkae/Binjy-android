@@ -228,7 +228,10 @@ try {
   // ExoPlayer, behind the page
   const watch = async (id: string) => {
     await js(`location.hash = "#/item/" + home.rows[0].items[0].server + "/${id}"`); await page("its page", `location.hash.endsWith("/${id}") && !!document.querySelector(".acts .main")`); await sleep(1)
-    await js(`document.querySelector(".acts .main").click()`); await page("the film", "video.currentTime > 3")
+    await js(`document.querySelector(".acts .main").click()`); await page("the film", "video.currentTime > 3").catch(async e => {
+      const heard = adb("logcat", "-d", "-v", "raw", "ExoPlayerImplInternal:W", "MediaCodecVideoRenderer:V", "MediaCodecRenderer:V", "MediaCodecInfo:V", "FfmpegLibrary:V", "LibraryLoader:V", "DefaultRenderersFactory:V", "*:S").split("\n").filter(Boolean).slice(-9).map(l => l.slice(0, 220))
+      throw Error([said(e), await js(`JSON.stringify([own, spare, video.currentTime, video.error?.message, $("how").textContent, $("people").textContent, aboutOwn(), logs.slice(-4)])`), ...heard].join("\n"))
+    })
   }
   const see = (name: string, area = "crop=8:8:iw/2:ih/4") => { shot(name); return [...run("ffmpeg", "-v", "error", "-i", `${pictures}${process.argv[2]}-${name}.png`, "-vf", area + ",scale=1:1,format=rgb24", "-f", "rawvideo", "-")] as number[] }
   const green = ([r, g, b]: number[]) => g > 110 && r < 70 && b < 100

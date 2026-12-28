@@ -1,24 +1,24 @@
-# Binjy for Android and Android TV
+# Mizly for Android and Android TV
 
 One app for phones, tablets and TVs. It opens `app.metadb.net` full screen, where anyone can make an account. Any other
-[Binjy](https://github.com/Jakethesnkae/Binjy) works too.
+[Mizly](https://github.com/Jakethesnkae/Binjy) works too.
 
 ## Install the test build
 
-Download `binjy.apk` from [Releases](https://github.com/Jakethesnkae/Binjy-android/releases) and open it. Android asks once whether your
+Download `mizly.apk` from [Releases](https://github.com/Jakethesnkae/Binjy-android/releases) and open it. Android asks once whether your
 browser may install apps. It needs Android 8 or newer.
 
-On a TV, send the file over with an app such as *Send files to TV*, or run `adb install binjy.apk` from a computer.
+On a TV, send the file over with an app such as *Send files to TV*, or run `adb install mizly.apk` from a computer.
 
-The remote control, subtitles and sharing need a Binjy from December 25, 2026 or later.
+The remote control, subtitles and sharing need a Mizly from December 25, 2026 or later.
 
 ## What the app adds to the website
 
 - **TV:** arrows move around, OK opens, plays and pauses, left and right skip 10 seconds, and Back closes.
 - **Phone:** full-screen video turns sideways, Back closes what's open, and invite links go out through Android's share sheet.
-- **Adding a server:** Emby, Jellyfin and Silo on the same network show up by themselves, if your Binjy can reach them too.
-- **Invite links:** the room page has *Open in the Binjy app*. A link to a Binjy other than yours asks first.
-- **Settings, Change Binjy:** switches to another address.
+- **Adding a server:** Emby, Jellyfin and Silo on the same network show up by themselves, if your Mizly can reach them too.
+- **Invite links:** the room page has *Open in the Mizly app*. A link to a Mizly other than yours asks first.
+- **Settings, Change Mizly:** switches to another address.
 
 Google sign-in doesn't work inside apps. To get a password for such an account, use *Forgot your password?*.
 
@@ -29,8 +29,8 @@ the same network could read what's sent, so use `https` outside your home.
 
 Originals play in **ExoPlayer**, straight from your media server, with the device's own video chip. That's what makes HDR, Dolby Vision and sound to a receiver
 possible, as far as the device supports them. Sound that neither the device nor its receiver takes, such as TrueHD and DTS on most phones, is decoded by
-**FFmpeg** in the app, and Dolby Vision from 4K discs (profile 7) plays as HDR10 where the device can't show it. If ExoPlayer can't play a film's picture, sound or subtitles, Binjy's page plays it instead, as in a browser. It also
-plays films that your server converts, and draws styled (ASS) subtitles. This needs a Binjy from December 26, 2026 or later; with an older one, the page plays everything.
+**FFmpeg** in the app, and Dolby Vision from 4K discs (profile 7) plays as HDR10 where the device can't show it. If ExoPlayer can't play a film's picture, sound or subtitles, Mizly's page plays it instead, as in a browser. It also
+plays films that your server converts, and draws styled (ASS) subtitles. This needs a Mizly from December 26, 2026 or later; with an older one, the page plays everything.
 
 ## Build it yourself
 
@@ -44,17 +44,17 @@ npx expo run:android --variant release
 ```
 
 - `src/App.tsx`: the address screen, links and the Back key
-- `src/page.ts`: what the app adds to Binjy's page
-- `src/address.ts`: which addresses are accepted, and whether Binjy answers there
+- `src/page.ts`: what the app adds to Mizly's page
+- `src/address.ts`: which addresses are accepted, and whether Mizly answers there
 
-GitHub builds every change to `main` and uses the app on an emulated phone and TV (`test/run.ts`), against a real Binjy and a made-up Jellyfin.
+GitHub builds every change to `main` and uses the app on an emulated phone and TV (`test/run.ts`), against a real Mizly and a made-up Jellyfin.
 If all of that works, the build replaces the one under Releases.
 
 The app includes parts of [FFmpeg](https://ffmpeg.org) 6.1.7 under the LGPL 2.1, and Google's Media3 under the Apache License 2.0. `modules/player/sound.sh` gets and builds both sources.
 
-## Binjy Test
+## Mizly Test
 
-[Binjy Test](https://github.com/Jakethesnkae/Binjy-android/releases/tag/alone) is this app with Binjy itself inside it: no server and no account. It runs [Binjy](https://github.com/Jakethesnkae/Binjy)
+[Mizly Test](https://github.com/Jakethesnkae/Binjy-android/releases/tag/alone) is this app with Mizly itself inside it: no server and no account. It runs [Mizly](https://github.com/Jakethesnkae/Binjy)
 as a program of its own on the device (`modules/player/server.sh` fetches it, `Server.kt` starts it), only for this app. Building with `BINJY_ALONE=1` makes it.
 
 ## License

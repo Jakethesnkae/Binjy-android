@@ -29,25 +29,25 @@ const withDark: ConfigPlugin = config => withAndroidColors(withAndroidStyles(con
   return c
 }), c => { c.modResults = AndroidConfig.Colors.assignColorValue(c.modResults, {name: "ground", value: "#101012"}); return c })
 
-// Binjy Test has Binjy itself inside it and needs no server. It installs next to the usual app.
+// Mizly Test has Mizly itself inside it and needs no server. It installs next to the usual app.
 const ALONE = !!process.env.BINJY_ALONE
 
 const config: ExpoConfig = {
-  name: ALONE ? "Binjy Test" : "Binjy",
+  name: ALONE ? "Mizly Test" : "Mizly",
   slug: "binjy",
-  version: ALONE ? "0.7.1" : version,
-  scheme: ALONE ? "binjytest" : "binjy",   // "Open in the Binjy app" on invite links: binjy:https://address/#/room/…
+  version: ALONE ? "0.7.2" : version,
+  scheme: ALONE ? "binjytest" : "binjy",   // "Open in the Mizly app" on invite links: binjy:https://address/#/room/…
   icon: "assets/icon.png",
   platforms: ["android"],
   android: {
     package: "io.github.jakethesnkae.binjy" + (ALONE ? ".test" : ""),
-    versionCode: ALONE ? 13 : 12,
+    versionCode: ALONE ? 14 : 13,
     allowBackup: false,
-    adaptiveIcon: {foregroundImage: "assets/icon-front.png", backgroundColor: "#ffffff"},
+    adaptiveIcon: {foregroundImage: "assets/icon-front.png", backgroundColor: "#6b4dff"},
     blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.VIBRATE"],
   },
   plugins: [
-    // Plain http is allowed because many people run Binjy at home without a certificate.
+    // Plain http is allowed because many people run Mizly at home without a certificate.
     ["expo-build-properties", {android: {minSdkVersion: 26, usesCleartextTraffic: true, enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, useLegacyPackaging: true}}],
   ],
 }

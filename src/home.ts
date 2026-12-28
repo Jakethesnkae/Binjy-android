@@ -34,8 +34,8 @@ export async function who(address: unknown): Promise<{id: string, name: string} 
   return typeof Id === "string" && Id ? {id: Id, name: String(ServerName ?? "")} : null
 }
 
-const MOST = 16 << 20   // Binjy takes no more, because films don't go this way
-/** Asks a server on this network what Binjy, which runs somewhere else, wants to know from it. Status 0: it isn't here. The answer's data is base64. */
+const MOST = 16 << 20   // Mizly takes no more, because films don't go this way
+/** Asks a server on this network what Mizly, which runs somewhere else, wants to know from it. Status 0: it isn't here. The answer's data is base64. */
 export async function carry(o: {id?: unknown, tried?: unknown, method?: unknown, path?: unknown, headers?: unknown, body?: unknown}) {
   const at = await home(o), method = String(o.method), path = String(o.path)
   if (!at || !["GET", "POST", "PUT", "DELETE"].includes(method) || !path.startsWith("/")) return {status: 0}

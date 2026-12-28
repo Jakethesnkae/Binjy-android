@@ -16,7 +16,7 @@ import org.json.JSONObject
 
 /**
  * Asks the network at home which media servers are there. Emby, Jellyfin and Plex answer a question sent to everyone; Silo announces itself over mDNS.
- * These are only hints: Binjy checks each one before it's shown. The Windows app does the same in src/near.ts.
+ * These are only hints: Mizly checks each one before it's shown. The Windows app does the same in src/near.ts.
  */
 fun near(context: Context): List<Map<String, String>> {
   val found = Collections.synchronizedSet(LinkedHashSet<Pair<String, String>>())
@@ -51,7 +51,7 @@ fun near(context: Context): List<Map<String, String>> {
       if ("plex/media-server" in says) add("plex", "http://${it.address.hostAddress}:${Regex("(?im)^Port: *(\\d+)").find(says)?.groupValues?.get(1) ?: 32400}")
     }
   } } + thread { runCatching {
-    // Silo only answers questions from the mDNS port, to everyone. It tells the port of its own API; Binjy uses the one for Jellyfin apps.
+    // Silo only answers questions from the mDNS port, to everyone. It tells the port of its own API; Mizly uses the one for Jellyfin apps.
     val group = InetAddress.getByName("224.0.0.251")
     val name = byteArrayOf(5) + "_silo".toByteArray()
     val question = byteArrayOf(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0) + name + byteArrayOf(4) + "_tcp".toByteArray() + byteArrayOf(5) + "local".toByteArray() + byteArrayOf(0, 0, 12, 0, 1)

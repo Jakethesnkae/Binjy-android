@@ -39,7 +39,7 @@ import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
 import kotlin.concurrent.thread
 
-/** The only part of the app that isn't TypeScript: it puts ExoPlayer on the screen, does what Binjy's page asks, and tells it what happens. */
+/** The only part of the app that isn't TypeScript: it puts ExoPlayer on the screen, does what Mizly's page asks, and tells it what happens. */
 class PlayerModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("BinjyPlayer")
@@ -83,7 +83,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
     visibility = View.GONE
     setBackgroundColor(Color.BLACK)
-    // White with a black edge, like everywhere else in Binjy, unless someone chose a look for captions in Android's own settings.
+    // White with a black edge, like everywhere else in Mizly, unless someone chose a look for captions in Android's own settings.
     if (context.getSystemService(CaptioningManager::class.java)?.isEnabled != true)
       subtitleView?.setStyle(CaptionStyleCompat(Color.WHITE, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, null))
   }
@@ -117,7 +117,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     opened = false; skipping = false
     // Sound that neither the device nor the receiver behind it can take is decoded by FFmpeg, if sound.sh has built it.
     val own = ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
-      .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultHttpDataSource.Factory().setUserAgent("Binjy").setAllowCrossProtocolRedirects(true), Discs(context)))
+      .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultHttpDataSource.Factory().setUserAgent("Mizly").setAllowCrossProtocolRedirects(true), Discs(context)))
       // ExoPlayer's own limit is more than all the memory that an app gets on a small TV stick.
       .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes((Runtime.getRuntime().maxMemory() / 3).coerceAtMost(200_000_000).toInt()).build())
       .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)

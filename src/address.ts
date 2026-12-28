@@ -14,7 +14,7 @@ export function addressOf(text: string | null | undefined): string | null {
   return `${scheme}://${host.toLowerCase()}${!port || Number(port) === (scheme === "https" ? 443 : 80) ? "" : ":" + Number(port)}`
 }
 
-/** Where Binjy answers, after any redirects, or null if something else does. Throws when nothing answers. */
+/** Where Mizly answers, after any redirects, or null if something else does. Throws when nothing answers. */
 export async function findBinjy(address: string): Promise<string | null> {
   const late = new AbortController(), timer = setTimeout(() => late.abort(), 8000)
   try {

@@ -2,7 +2,7 @@ import {requireNativeModule, requireNativeView} from "expo"
 import type {ComponentType, Ref} from "react"
 import type {ViewProps} from "react-native"
 
-/** ExoPlayer, on the screen behind Binjy's page. What it hears has the same names as in the Windows app, so the page treats both alike. */
+/** ExoPlayer, on the screen behind Mizly's page. What it hears has the same names as in the Windows app, so the page treats both alike. */
 export type FilmPlayer = {load(url: string, start: number, audio: number, sub: number): Promise<void>, stop(): Promise<void>, set(name: string, value: number): Promise<void>}
 type FilmProps = ViewProps & {ref?: Ref<FilmPlayer>, onHeard(e: {nativeEvent: {name: string, data?: unknown}}): void}
 export const Film: ComponentType<FilmProps> = requireNativeView<FilmProps>("BinjyPlayer")
@@ -10,7 +10,7 @@ export const Film: ComponentType<FilmProps> = requireNativeView<FilmProps>("Binj
 /** Media servers that answer on the same network. */
 export const near = () => requireNativeModule<{near(): Promise<{type: string, address: string}[]>}>("BinjyPlayer").near()
 
-/** Starts the Binjy inside this app if it isn't running, and gives the address that lets the page in. It is "" in the app that opens a Binjy elsewhere. */
+/** Starts the Mizly inside this app if it isn't running, and gives the address that lets the page in. It is "" in the app that opens a Mizly elsewhere. */
 export const door = () => requireNativeModule<{door(): Promise<string>}>("BinjyPlayer").door()
 
 /** Hides or shows Android's own bars. */

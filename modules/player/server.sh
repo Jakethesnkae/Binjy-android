@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fetches Binjy itself for the app that needs no server. Binjy's own repository makes it at every change.
+# Fetches Mizly itself for the app that needs no server. Mizly's own repository makes it at every change.
 set -euo pipefail
 cd "$(dirname "$0")/android"
 from=https://github.com/Jakethesnkae/Binjy/releases/download/apps

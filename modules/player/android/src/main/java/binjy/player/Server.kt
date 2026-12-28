@@ -5,12 +5,12 @@ import android.util.Log
 import java.io.File
 import kotlin.concurrent.thread
 
-/** Runs Binjy itself on this device, for the app that needs no server. It comes as a library, because Android only runs programs that were installed with the app. */
+/** Runs Mizly itself on this device, for the app that needs no server. It comes as a library, because Android only runs programs that were installed with the app. */
 object Server {
   private var program: Process? = null
   private var door = ""
 
-  /** The address that lets the page in, or "" in the app that opens a Binjy elsewhere. Android may have stopped it in the background; then it starts again, with a new address. */
+  /** The address that lets the page in, or "" in the app that opens a Mizly elsewhere. Android may have stopped it in the background; then it starts again, with a new address. */
   @Synchronized fun door(context: Context): String {
     val file = File(context.applicationInfo.nativeLibraryDir, "libbinjy.so")
     if (!file.exists() || program?.isAlive == true) return door
@@ -18,7 +18,7 @@ object Server {
     val one = ProcessBuilder(file.path).apply { environment() += mapOf("BINJY_LOCAL" to "1", "DATA_DIR" to File(context.filesDir, "binjy").path, "HOME" to context.filesDir.path, "TMPDIR" to context.cacheDir.path) }.start()
     thread { runCatching { one.errorStream.bufferedReader().forEachLine { Log.i("binjy", it) } } }
     val says = one.inputStream.bufferedReader()
-    door = says.readLine()?.takeIf { it.startsWith("binjy http://127.0.0.1:") }?.substring(6) ?: throw IllegalStateException("Binjy didn't start")
+    door = says.readLine()?.takeIf { it.startsWith("binjy http://127.0.0.1:") }?.substring(6) ?: throw IllegalStateException("Mizly didn't start")
     thread { runCatching { says.forEachLine {} } }
     program = one
     return door

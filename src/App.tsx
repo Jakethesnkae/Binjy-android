@@ -10,16 +10,16 @@ import {addressOf, findBinjy} from "./address"
 import {carry, heard as heardLately, home, who} from "./home"
 import {BACK, PAGE} from "./page"
 
-const USUAL = "https://app.metadb.net"   // what the app opens, until someone changes it to a Binjy of their own
+const USUAL = "https://app.metadb.net"   // what the app opens, until someone changes it to a Mizly of their own
 
-/** Shows a Binjy full screen. Apart from asking for its address, everything on screen is Binjy's own page. */
+/** Shows a Mizly full screen. Apart from asking for its address, everything on screen is Mizly's own page. */
 export default function App() {
   const [saved, setSaved] = useState<string>()   // undefined until it has been read
   const [at, setAt] = useState<{server: string, url: string, turn: number}>()   // what the page shows; a new turn starts it afresh
   const [asking, setAsking] = useState(false)
   const [lost, setLost] = useState("")
   const [wide, setWide] = useState(false)   // the player fills the screen, bars and all
-  const alone = useRef("")   // the address of the Binjy inside this app, if there is one
+  const alone = useRef("")   // the address of the Mizly inside this app, if there is one
   const web = useRef<WebView<object>>(null), film = useRef<FilmPlayer>(null), page = useRef({url: "", canGoBack: false}), focused = useRef(0)
 
   const open = (server: string, url = server + "/") => {
@@ -34,11 +34,11 @@ export default function App() {
     if (!url || !server) return false
     if (server === saved) open(server, url)
     // Any web page can make such a link, so nobody lands on a stranger's sign-in page without noticing.
-    else Alert.alert("Open another Binjy?", `This link goes to ${server}. Only continue if you know who sent it.`, [{text: "Cancel", style: "cancel"}, {text: "Open", onPress: () => open(server, url)}], {cancelable: true})
+    else Alert.alert("Open another Mizly?", `This link goes to ${server}. Only continue if you know who sent it.`, [{text: "Cancel", style: "cancel"}, {text: "Open", onPress: () => open(server, url)}], {cancelable: true})
     return server === saved
   }
   useEffect(() => { void heardLately() }, [])
-  /** Opens the Binjy inside this app. It gets another address when Android stopped it in the background. */
+  /** Opens the Mizly inside this app. It gets another address when Android stopped it in the background. */
   const enter = () => door().then(to => {
     if (to && to !== alone.current) { const server = addressOf(to)!; alone.current = to; page.current = {url: "", canGoBack: false}; setLost(""); setAt(at => ({server, url: to, turn: (at?.turn ?? 0) + 1})) }
     return !!to
@@ -115,7 +115,7 @@ export default function App() {
         onRenderProcessGone={() => setAt({...at, url: alone.current || at.server + "/", turn: at.turn + 1})} renderError={() => <View style={look.ground} />}
         webviewDebuggingEnabled />{/* lets the test look inside the page; on a real device it takes a cable and permission */}
     </View>}
-    {panel && (lost && !at ? <Panel title="Binjy couldn't start" text={lost}><Choice text="Try again" main onPress={() => { enter().catch(e => setLost(String(e))) }} /></Panel> : lost && !asking ? <Panel title={`Can't reach ${at!.server}`} text={lost}>
+    {panel && (lost && !at ? <Panel title="Mizly couldn't start" text={lost}><Choice text="Try again" main onPress={() => { enter().catch(e => setLost(String(e))) }} /></Panel> : lost && !asking ? <Panel title={`Can't reach ${at!.server}`} text={lost}>
       <Choice text="Try again" main onPress={() => open(at!.server)} />
       <Choice text="Change address" onPress={() => setAsking(true)} />
     </Panel> : <Ask saved={saved && saved !== USUAL ? saved : ""} done={server => { AsyncStorage.setItem("server", server).catch(() => {}); setSaved(server); open(server) }} />)}
@@ -131,13 +131,13 @@ function Ask({saved, done}: {saved: string, done: (server: string) => void}) {
     if (busy) return
     if (!address) return setNote("That doesn't look like an address.")
     setBusy(true); setNote("Looking…")
-    let sorry = `Something answered at ${address}, but it isn't Binjy.`
+    let sorry = `Something answered at ${address}, but it isn't Mizly.`
     const found = await findBinjy(address).catch(() => { sorry = `No answer from ${address}. Check the address, and that this device is on the same network.`; return null })
     if (!here.current) return
     setBusy(false)
     if (found) done(found); else setNote(sorry)
   }
-  return <Panel title="Where is your Binjy?" text={`Press Connect for ${USUAL.slice(8)}, or type another address.`} note={note}>
+  return <Panel title="Where is your Mizly?" text={`Press Connect for ${USUAL.slice(8)}, or type another address.`} note={note}>
     <TextInput style={[look.field, on && look.on]} value={text} onChangeText={setText} onSubmitEditing={connect} autoFocus onFocus={() => setOn(true)} onBlur={() => setOn(false)}
       placeholder={USUAL.slice(8)} placeholderTextColor="#8c8c8c" inputMode="url" returnKeyType="go" submitBehavior="submit" autoCapitalize="none" autoCorrect={false} autoComplete="off" accessibilityLabel="Address" />
     <Choice text="Connect" main onPress={connect} />

@@ -6,7 +6,7 @@ on:
 permissions: {contents: read}
 env:
   ANDROID_AVD_HOME: /home/runner/avd  # the tools that make and start emulators don't agree on a place by themselves
-  BINJY: main  # the Binjy branch to test against
+  BINJY: main  # the Mizly branch to test against
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -36,12 +36,12 @@ jobs:
           # The one to install is the same app without the parts for emulators.
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           cp tested.apk slim.apk && zip -qd slim.apk 'lib/x86*'
-          $T/zipalign -P 16 -f 4 slim.apk binjy.apk
-          $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android binjy.apk && $T/apksigner verify binjy.apk
-          echo "::notice::tested $(stat -c %s tested.apk), to install $(stat -c %s binjy.apk): $(unzip -l binjy.apk | grep -o 'lib/[^/]*' | sort -u | tr '\n' ' ')"
+          $T/zipalign -P 16 -f 4 slim.apk mizly.apk
+          $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android mizly.apk && $T/apksigner verify mizly.apk
+          echo "::notice::tested $(stat -c %s tested.apk), to install $(stat -c %s mizly.apk): $(unzip -l mizly.apk | grep -o 'lib/[^/]*' | sort -u | tr '\n' ' ')"
         env: {EXPO_NO_TELEMETRY: 1}
-      # Binjy Test: the same app with Binjy inside it, so it needs no server.
-      - name: Build Binjy Test
+      # Mizly Test: the same app with Mizly inside it, so it needs no server.
+      - name: Build Mizly Test
         run: |
           bash modules/player/server.sh
           npx expo prebuild -p android --no-install --clean
@@ -50,12 +50,12 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk alone.apk
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           cp alone.apk slim.apk && zip -qd slim.apk 'lib/x86*'
-          $T/zipalign -P 16 -f 4 slim.apk binjy-test.apk
-          $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android binjy-test.apk && $T/apksigner verify binjy-test.apk
-          echo "::notice::Binjy Test: $(stat -c %s binjy-test.apk), $(unzip -l binjy-test.apk | grep -c libbinjy) x Binjy"
+          $T/zipalign -P 16 -f 4 slim.apk mizly-test.apk
+          $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android mizly-test.apk && $T/apksigner verify mizly-test.apk
+          echo "::notice::Mizly Test: $(stat -c %s mizly-test.apk), $(unzip -l mizly-test.apk | grep -c libbinjy) x Mizly"
         env: {EXPO_NO_TELEMETRY: 1, BINJY_ALONE: 1}
       - uses: actions/upload-artifact@v7
-        with: {name: apk, path: "binjy.apk\nbinjy-test.apk"}
+        with: {name: apk, path: "mizly.apk\nmizly-test.apk"}
       - uses: actions/upload-artifact@v7
         with: {name: tested, path: "tested.apk\nalone.apk"}
   try:
@@ -78,7 +78,7 @@ jobs:
         with: {go-version: stable, cache: false}
       - uses: actions/download-artifact@v8
         with: {name: tested}
-      - name: Prepare Binjy and a ${{matrix.kind}}
+      - name: Prepare Mizly and a ${{matrix.kind}}
         run: |
           sudo apt-get update -q > /dev/null && sudo apt-get install -qy ffmpeg > /dev/null
           (cd binjy && npm ci --prefix auth --omit=dev && npm ci --prefix ui && npm run build --prefix ui && go build -o binjy .)
@@ -116,7 +116,7 @@ jobs:
           gh release view test >/dev/null 2>&1 || gh release create test --prerelease --target "$GITHUB_SHA" --title "Test build" \
             --notes "For phones, tablets and TVs with Android 8 or newer. The pictures are from this build's own test."
           alone=$(ls *-alone-*.png); mkdir a && mv $alone a/
-          gh release upload test binjy.apk *.png --clobber
-          gh release view alone >/dev/null 2>&1 || gh release create alone --prerelease --target "$GITHUB_SHA" --title "Binjy Test" \
-            --notes "Binjy without a server: it runs on your own phone, tablet or TV and needs no account. It installs next to the usual Binjy and changes nothing about it."
-          gh release upload alone binjy-test.apk a/*.png --clobber
+          gh release upload test mizly.apk *.png --clobber
+          gh release view alone >/dev/null 2>&1 || gh release create alone --prerelease --target "$GITHUB_SHA" --title "Mizly Test" \
+            --notes "Mizly without a server: it runs on your own phone, tablet or TV and needs no account. It installs next to the usual Mizly and changes nothing about it."
+          gh release upload alone mizly-test.apk a/*.png --clobber

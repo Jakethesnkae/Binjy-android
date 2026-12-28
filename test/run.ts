@@ -1,4 +1,4 @@
-// Uses the real app on a running emulator, against a real Binjy and a made-up Jellyfin: node test/run.ts phone|tv
+// Uses the real app on a running emulator, against a real Mizly and a made-up Jellyfin: node test/run.ts phone|tv
 // Expects ./tested.apk, a built ./binjy/binjy, ffmpeg and adb.
 import {execFileSync, spawn} from "node:child_process"
 import {createServer} from "node:http"
@@ -96,16 +96,16 @@ const link = (url: string) => adb("shell", `am start -W -a android.intent.action
 const FOCUS = "(a => a.ariaLabel || a.innerText || a.placeholder || a.tagName)(document.activeElement)"
 
 try {
-  await until("Binjy", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
+  await until("Mizly", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
   // A new emulator restarts Google's own services for a while, and Android then closes every app that uses them.
   await sleep(tv ? 120 : 30)
   adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  // Android's one-time tip about full screen, which takes the first Back
   adb("install", "-r", ALONE ? "alone.apk" : "tested.apk")
 
-  if (ALONE) {   // Binjy Test: Binjy runs on the device itself, so the one next to this test isn't needed
+  if (ALONE) {   // Mizly Test: Mizly runs on the device itself, so the one next to this test isn't needed
     binjy.kill()
     const began = Date.now()
-    start(); await page("the welcome screen without a server", `document.querySelector(".first h1")?.textContent === "Binjy"`, 60)
+    start(); await page("the welcome screen without a server", `document.querySelector(".first h1")?.textContent === "Mizly"`, 60)
     note("welcome after", (Date.now() - began) / 1000 + " s"); await sleep(1); shot("welcome")
     if (tv) note("remote starts on", await js(FOCUS))
     const came = await js(`api("/api/connect", {type: "jellyfin", address: "10.0.2.2:9001", username: "jake", password: "pw"}).then(() => { forgetHome(); return "connected" }, String)`)
@@ -132,13 +132,13 @@ try {
   adb("shell", "settings", "put", "global", "http_proxy", ":0")
 
   // Another address
-  await tap("Change address"); await sees("Where is your Binjy")
+  await tap("Change address"); await sees("Where is your Mizly")
   await sees("app.metadb.net")
   await type("10.0.2.2:9999"); await press("enter")
   await sees("No answer from http://10.0.2.2:9999")
   shot("address")
   await press(...Array(4).fill("delete")); await type("8000"); await press("enter")
-  await page("the first page", `document.querySelector(".gate h1")?.textContent === "Set up Binjy"`)
+  await page("the first page", `document.querySelector(".gate h1")?.textContent === "Set up Mizly"`)
   note("agent", await js("navigator.userAgent"))
   await sleep(1); shot("setup")
 
@@ -237,7 +237,7 @@ try {
   })
   await js("box.hidden || $('close').click()")
 
-  // A pretend server on the device itself, which hears a question to everyone too, and answers whichever comes first. The address it tells is one where Binjy finds the made-up server.
+  // A pretend server on the device itself, which hears a question to everyone too, and answers whichever comes first. The address it tells is one where Mizly finds the made-up server.
   await part("servers on the network", async () => {
     await writeFile(work + "/emby.json", JSON.stringify({Address: "http://127.0.0.1:9002", Id: "x", Name: "Attic"})); adb("push", work + "/emby.json", "/data/local/tmp/emby.json")
     const says = spawn("adb", ["shell", "while true; do timeout 1 toybox nc -u -l -p 7359 < /data/local/tmp/emby.json; done"], {stdio: "ignore"})
@@ -264,13 +264,13 @@ try {
     if (!await js("own")) throw Error("the page played it by itself, " + await js("spare"))
     await js(`setPref("stats", true); box.classList.add("quiet")`); await sleep(1.5); const about = await js(`$("stats").textContent`); note("exo", about.replaceAll("\n", ", "))
     if (!about.includes("your home network")) throw Error("it didn't play straight from the server at home")
-    // What Binjy would ask if it couldn't reach this server: words and a picture, and nothing from a server with another id.
+    // What Mizly would ask if it couldn't reach this server: words and a picture, and nothing from a server with another id.
     const carried = (o: object) => js(`OWN.carry(${JSON.stringify({id: "den-12345", tried: ["http://10.0.2.2:9001"], method: "GET", headers: {}, ...o})}).then(g => [g.status, g.type, atob(g.data ?? "").length].join())`)
     const [words1, picture1, other] = [await carried({path: "/UserViews"}), await carried({path: "/Items/f1/Images/Primary"}), await carried({path: "/UserViews", id: "not-this-one"})]
     const [part, whole] = [await carried({path: "/Videos/f3/stream", headers: {Range: "bytes=1000-9999"}}), await carried({path: "/Videos/f3/stream"})]
     if (!part.startsWith("206,") || !part.endsWith(",9000") || !whole.startsWith("413,")) throw Error(`a piece of a film: ${part}, a whole one: ${whole}`)
-    note("carried for Binjy", [words1, picture1, other].join(" | ")); note("who", await js(`OWN.who("10.0.2.2:9001").then(w => JSON.stringify(w))`))
-    if (!/^200,application\/json,\d\d/.test(words1) || !/^200,image\/jpeg,\d{4}/.test(picture1) || !other.startsWith("0,")) throw Error("the app can't ask the server at home for Binjy")
+    note("carried for Mizly", [words1, picture1, other].join(" | ")); note("who", await js(`OWN.who("10.0.2.2:9001").then(w => JSON.stringify(w))`))
+    if (!/^200,application\/json,\d\d/.test(words1) || !/^200,image\/jpeg,\d{4}/.test(picture1) || !other.startsWith("0,")) throw Error("the app can't ask the server at home for Mizly")
     await js(`setPref("stats", false)`)
     if (!tv) { await js("screen_()"); await page("sideways", "innerWidth > innerHeight"); await sleep(2) }
     await js(`box.classList.add("quiet")`); await sleep(1)
@@ -310,17 +310,17 @@ try {
   }
   })
   await part("links", async () => {
-  link(`binjy:http://${HOST}/#/settings`); await page("a link to our own Binjy", `location.hash === "#/settings" && document.body.textContent.includes("Change Binjy")`)
-  link("binjy:http://10.0.2.2:9001/#/room/X"); await sees("Open another Binjy"); await sleep(.5); shot("other"); await press("back")
-  await js(`document.querySelector("a[href='binjy:servers']").click()`); await sees("Where is your Binjy"); await press("back")
+  link(`binjy:http://${HOST}/#/settings`); await page("a link to our own Mizly", `location.hash === "#/settings" && document.body.textContent.includes("Change Mizly")`)
+  link("binjy:http://10.0.2.2:9001/#/room/X"); await sees("Open another Mizly"); await sleep(.5); shot("other"); await press("back")
+  await js(`document.querySelector("a[href='binjy:servers']").click()`); await sees("Where is your Mizly"); await press("back")
   await until("the page again", () => js("document.visibilityState === 'visible'"))
   })
 
-  // Binjy is off, then on again, and the sign-in is still there
+  // Mizly is off, then on again, and the sign-in is still there
   adb("shell", "am", "force-stop", APP); binjy.kill(); await sleep(2)
   start(); await sees("reach http"); shot("lost")
   binjy = startBinjy()
-  await until("Binjy", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
+  await until("Mizly", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
   await press(tv ? "ok" : "enter"); await page("still signed in", `document.querySelectorAll(".card").length > 5`)
 
   // Back leaves from the first page

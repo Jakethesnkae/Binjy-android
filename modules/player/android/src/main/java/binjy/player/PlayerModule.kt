@@ -22,6 +22,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -109,8 +110,11 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
   fun load(url: String, start: Double, audio: Int, sub: Int) {
     stop()
     opened = false; skipping = false
-    val own = ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true))
-      .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultHttpDataSource.Factory().setUserAgent("Binjy").setAllowCrossProtocolRedirects(true)))
+    // Sound that neither the device nor the receiver behind it can take is decoded by FFmpeg, if sound.sh has built it.
+    val own = ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+      .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultHttpDataSource.Factory().setUserAgent("Binjy").setAllowCrossProtocolRedirects(true), Discs(context)))
+      // ExoPlayer's own limit is more than all the memory that an app gets on a small TV stick.
+      .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes((Runtime.getRuntime().maxMemory() / 3).coerceAtMost(200_000_000).toInt()).build())
       .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
       .setHandleAudioBecomingNoisy(true)
       .build()

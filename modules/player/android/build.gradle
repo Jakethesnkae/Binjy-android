@@ -11,10 +11,14 @@ android {
   defaultConfig {
     versionCode 1
     versionName '1'
+    if (file('ffmpeg').exists()) consumerProguardFiles 'ffmpeg/proguard-rules.txt'
   }
+  // Made by ../sound.sh. Without it the app works too, but plays only the sound that the device can decode.
+  sourceSets.main { java.srcDir 'ffmpeg/java'; jniLibs.srcDir 'ffmpeg/jniLibs' }
 }
 
 dependencies {
   implementation 'androidx.media3:media3-exoplayer:1.9.1'
   implementation 'androidx.media3:media3-ui:1.9.1'
+  compileOnly 'org.checkerframework:checker-qual:3.13.0'
 }

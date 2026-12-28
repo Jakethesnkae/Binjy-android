@@ -28,16 +28,18 @@ the same network could read what's sent, so use `https` outside your home.
 ## How films play
 
 Originals play in **ExoPlayer**, straight from your media server, with the device's own video chip. That's what makes HDR, Dolby Vision and sound to a receiver
-possible, as far as the device supports them. If ExoPlayer can't play a film's picture, sound or subtitles, Binjy's page plays it instead, as in a browser. It also
+possible, as far as the device supports them. Sound that neither the device nor its receiver takes, such as TrueHD and DTS on most phones, is decoded by
+**FFmpeg** in the app, and Dolby Vision from 4K discs (profile 7) plays as HDR10 where the device can't show it. If ExoPlayer can't play a film's picture, sound or subtitles, Binjy's page plays it instead, as in a browser. It also
 plays films that your server converts, and draws styled (ASS) subtitles. This needs a Binjy from December 26, 2026 or later; with an older one, the page plays everything.
 
 ## Build it yourself
 
 The app is written in TypeScript with React Native. Expo makes the Android project, Java included, from `app.config.ts` whenever it's needed, so it isn't
-kept here. The one exception is `modules/player`, a little Kotlin that puts Google's ExoPlayer on the screen and listens for servers. With Node 24, JDK 17 and the Android SDK:
+kept here. The one exception is `modules/player`, a little Kotlin that puts Google's ExoPlayer on the screen and listens for servers. With Node 24, JDK 17 and the Android SDK with NDK 27:
 
 ```sh
 npm ci
+bash modules/player/sound.sh   # once, on Linux: FFmpeg for TrueHD, DTS and Dolby Digital (the app works without it too)
 npx expo run:android --variant release
 ```
 
@@ -47,3 +49,5 @@ npx expo run:android --variant release
 
 GitHub builds every change to `main` and uses the app on an emulated phone and TV (`test/run.ts`), against a real Binjy and a made-up Jellyfin.
 If all of that works, the build replaces the one under Releases.
+
+The app includes parts of [FFmpeg](https://ffmpeg.org) 6.0.1 under the LGPL 2.1, and Google's Media3 under the Apache License 2.0. `modules/player/sound.sh` gets and builds both sources.

@@ -10,6 +10,7 @@ const withTV: ConfigPlugin = config => withDangerousMod(withAndroidManifest(conf
   const app = AndroidConfig.Manifest.getMainApplicationOrThrow(c.modResults), main = AndroidConfig.Manifest.getMainActivityOrThrow(c.modResults)
   // Turning the device or connecting a remote must not start the app over, because that would leave the room.
   main.$["android:configChanges"] += "|navigation|density|fontScale|layoutDirection|locale"
+  app.$["android:largeHeap"] = "true"   // the film is loaded ahead into it
   app.$["android:banner"] = "@drawable/banner"
   main["intent-filter"]!.find(f => f.category?.some(k => k.$["android:name"] === "android.intent.category.LAUNCHER"))!.category!.push({$: {"android:name": "android.intent.category.LEANBACK_LAUNCHER"}})
   c.modResults.manifest["uses-feature"] = ["android.hardware.touchscreen", "android.software.leanback"].map(name => ({$: {"android:name": name, "android:required": "false"}}))
@@ -37,7 +38,7 @@ const config: ExpoConfig = {
   platforms: ["android"],
   android: {
     package: "io.github.jakethesnkae.binjy",
-    versionCode: 11,
+    versionCode: 12,
     allowBackup: false,
     adaptiveIcon: {foregroundImage: "assets/icon-front.png", backgroundColor: "#ffffff"},
     blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.VIBRATE"],

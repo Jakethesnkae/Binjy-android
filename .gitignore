@@ -1,6 +1,7 @@
 node_modules/
 .expo/
 /android/
+/modules/player/android/ffmpeg/
 test/pictures/
 *.apk
 *.keystore

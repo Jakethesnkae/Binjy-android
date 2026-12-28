@@ -1,0 +1,49 @@
+name: iPhone
+on:
+  push: {branches: [main], paths-ignore: ["**.md", "modules/player/android/**", "test/run.ts", ".github/workflows/build.yml"]}
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: iphone, cancel-in-progress: true}
+jobs:
+  build:
+    runs-on: xcode-27   # AetherEngine needs Xcode 27
+    timeout-minutes: 90
+    env: {EXPO_NO_TELEMETRY: 1, HERE: 127.0.0.1}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: {repository: Mizlytv/Mizly, path: mizly}
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - uses: actions/setup-go@v7
+        with: {go-version: stable, cache: false}
+      - uses: actions/cache@v6
+        with: {path: packages, key: "packages-${{hashFiles('app.config.ts')}}", restore-keys: packages-}
+      - name: Make the project
+        run: |
+          npm ci && npm run check && npx expo prebuild -p ios --no-install
+          (cd ios && pod install) > pods.txt 2>&1 || { tail -40 pods.txt; tail -8 pods.txt | sed 's/^/::error::/'; exit 1; }
+      - name: Build for the simulator and for iPhones
+        run: |
+          make() {
+            xcodebuild -workspace ios/Mizly.xcworkspace -scheme Mizly -configuration Release -derivedDataPath build -clonedSourcePackagesDirPath packages -skipPackagePluginValidation -skipMacroValidation COMPILER_INDEX_STORE_ENABLE=NO "$@" > log.txt 2>&1 ||
+              { grep -E 'error:|fatal|BUILD FAILED' log.txt | sort -u | head -25 | sed 's/^/::error::/'; tail -40 log.txt; exit 1; }
+          }
+          make -destination 'generic/platform=iOS Simulator' ARCHS=arm64
+          # Without a paid Apple account nobody can sign it here. Whoever installs it signs it with their own Apple account.
+          make -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Mizly.app Payload/ && zip -qry mizly.ipa Payload
+          echo "::notice::$(stat -f %z mizly.ipa) bytes, with $(ls Payload/Mizly.app/Frameworks | tr '\n' ' ')"
+      - uses: actions/upload-artifact@v7
+        with: {name: ipa, path: mizly.ipa}
+      - name: Use the app on an iPhone simulator
+        run: |
+          brew install -q ffmpeg > /dev/null 2>&1 || brew install ffmpeg
+          (cd mizly && npm ci --prefix auth --omit=dev && npm ci --prefix ui && npm run build --prefix ui && go build -o mizly .) > /dev/null
+          phone=$(xcrun simctl list devices available | grep -oE 'iPhone 1[67] Pro \([0-9A-F-]{36}\)' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $phone && xcrun simctl bootstatus $phone -b > /dev/null
+          xcrun simctl install booted build/Build/Products/Release-iphonesimulator/Mizly.app
+          node test/ios.ts || { xcrun simctl spawn booted log show --last 10m --predicate 'process == "Mizly"' --style compact 2>/dev/null | grep -iE 'aether|error|fault' | tail -40; exit 1; }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: pictures, path: "test/pictures/*.png"}

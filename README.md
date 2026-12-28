@@ -1,16 +1,14 @@
 # Mizly for Android and Android TV
 
-One app for phones, tablets and TVs. It opens `app.mizly.org` full screen, where anyone can make an account. Any other
-[Mizly](https://github.com/Mizlytv/Mizly) works too.
+One app for phones, tablets and TVs. It connects to your own Plex, Jellyfin, Emby and Silo. There is no login: [Mizly](https://github.com/Mizlytv/Mizly) itself runs
+inside the app, and your servers and settings stay on your device.
 
-## Install the test build
+## Install
 
-Download `mizly.apk` from [Releases](https://github.com/Mizlytv/Mizly-android/releases) and open it. Android asks once whether your
-browser may install apps. It needs Android 8 or newer.
+Download [Mizly-android.apk](https://github.com/Mizlytv/Mizly-android/releases/latest/download/Mizly-android.apk) and open it. Android asks once whether your
+browser may install apps. It needs Android 8 or newer. Remove an older test version first, because Android doesn't install this one over it.
 
-On a TV, send the file over with an app such as *Send files to TV*, or run `adb install mizly.apk` from a computer.
-
-The remote control, subtitles and sharing need a Mizly from December 25, 2026 or later.
+On a TV, send the file over with an app such as *Send files to TV*, or run `adb install Mizly-android.apk` from a computer.
 
 ## What the app adds to the website
 
@@ -48,14 +46,16 @@ npx expo run:android --variant release
 - `src/address.ts`: which addresses are accepted, and whether Mizly answers there
 
 GitHub builds every change to `main` and uses the app on an emulated phone and TV (`test/run.ts`), against a real Mizly and a made-up Jellyfin.
-If all of that works, the build replaces the one under Releases.
+If all of that works, a new version number in `package.json` becomes a release. It is signed with the key in the secret `ANDROID_KEY`.
 
 The app includes parts of [FFmpeg](https://ffmpeg.org) 6.1.7 under the LGPL 2.1, and Google's Media3 under the Apache License 2.0. `modules/player/sound.sh` gets and builds both sources.
 
-## Mizly Test
+## The two kinds
 
-[Mizly Test](https://github.com/Mizlytv/Mizly-android/releases/tag/alone) is this app with Mizly itself inside it: no server and no account. It runs [Mizly](https://github.com/Mizlytv/Mizly)
-as a program of its own on the device (`modules/player/server.sh` fetches it, `Server.kt` starts it), only for this app. Building with `MIZLY_ALONE=1` makes it.
+- **Mizly-android.apk**, under [the newest release](https://github.com/Mizlytv/Mizly-android/releases/latest), has Mizly inside it. It runs as a program of its own on the device
+  (`modules/player/server.sh` fetches it, `Server.kt` starts it), only for this app. Building with `MIZLY_ALONE=1` makes it.
+- **mizly.apk**, under [the test build](https://github.com/Mizlytv/Mizly-android/releases/tag/test), opens a Mizly on a server instead, such as one you run yourself. That one has accounts, invite links
+  and watching together. *Change Mizly* in its settings switches to another address.
 
 ## License
 

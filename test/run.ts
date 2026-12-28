@@ -6,7 +6,7 @@ import {mkdirSync, mkdtempSync, readFileSync} from "node:fs"
 import {writeFile} from "node:fs/promises"
 import {tmpdir} from "node:os"
 
-const tv = process.argv[2] === "tv", ALONE = process.argv[3] === "alone", APP = "io.github.jakethesnkae.mizly" + (ALONE ? ".test" : ""), HOST = "10.0.2.2:8000"
+const tv = process.argv[2] === "tv", ALONE = process.argv[3] === "alone", APP = "io.github.jakethesnkae.mizly", HOST = "10.0.2.2:8000"
 const work = mkdtempSync(tmpdir() + "/media-"), pictures = new URL("pictures/", import.meta.url).pathname, notes: string[] = []
 mkdirSync(pictures, {recursive: true})
 const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, {maxBuffer: 1 << 28, timeout: 120000, stdio: ["ignore", "pipe", "pipe"]})
@@ -100,9 +100,10 @@ try {
   // A new emulator restarts Google's own services for a while, and Android then closes every app that uses them.
   await sleep(tv ? 120 : 30)
   adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  // Android's one-time tip about full screen, which takes the first Back
+  try { adb("uninstall", APP) } catch {}   // both kinds have the same name
   adb("install", "-r", ALONE ? "alone.apk" : "tested.apk")
 
-  if (ALONE) {   // Mizly Test: Mizly runs on the device itself, so the one next to this test isn't needed
+  if (ALONE) {   // The app people get: Mizly runs on the device itself, so the one next to this test isn't needed
     mizly.kill()
     const began = Date.now()
     start(); await page("the welcome screen without a server", `document.querySelector(".first h1")?.textContent === "Mizly"`, 60)

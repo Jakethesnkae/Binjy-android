@@ -40,8 +40,8 @@ jobs:
           $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android mizly.apk && $T/apksigner verify mizly.apk
           echo "::notice::tested $(stat -c %s tested.apk), to install $(stat -c %s mizly.apk): $(unzip -l mizly.apk | grep -o 'lib/[^/]*' | sort -u | tr '\n' ' ')"
         env: {EXPO_NO_TELEMETRY: 1}
-      # Mizly Test: the same app with Mizly inside it, so it needs no server.
-      - name: Build Mizly Test
+      # The one people get: the same app with Mizly inside it, so it needs no server and no login.
+      - name: Build the one with Mizly inside
         run: |
           bash modules/player/server.sh
           npx expo prebuild -p android --no-install --clean
@@ -50,12 +50,12 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk alone.apk
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           cp alone.apk slim.apk && zip -qd slim.apk 'lib/x86*'
-          $T/zipalign -P 16 -f 4 slim.apk mizly-test.apk
-          $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android mizly-test.apk && $T/apksigner verify mizly-test.apk
-          echo "::notice::Mizly Test: $(stat -c %s mizly-test.apk), $(unzip -l mizly-test.apk | grep -c libmizly) x Mizly"
+          $T/zipalign -P 16 -f 4 slim.apk Mizly-android.apk
+          $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android Mizly-android.apk && $T/apksigner verify Mizly-android.apk
+          echo "::notice::With Mizly inside: $(stat -c %s Mizly-android.apk), $(unzip -l Mizly-android.apk | grep -c libmizly) x Mizly"
         env: {EXPO_NO_TELEMETRY: 1, MIZLY_ALONE: 1}
       - uses: actions/upload-artifact@v7
-        with: {name: apk, path: "mizly.apk\nmizly-test.apk"}
+        with: {name: apk, path: "mizly.apk\nMizly-android.apk"}
       - uses: actions/upload-artifact@v7
         with: {name: tested, path: "tested.apk\nalone.apk"}
   try:
@@ -110,13 +110,22 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: {pattern: "{apk,pictures-*}", merge-multiple: true}
+      # A version stays as it was published. Its key is only here, not where code from the internet is built: whoever has it can make updates that phones trust.
+      - name: Publish the version
+        env: {KEY: "${{secrets.ANDROID_KEY}}"}
+        run: |
+          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          v=v$($T/aapt2 dump badging Mizly-android.apk | grep -oP "versionName='\K[^']+")
+          gh release view "$v" >/dev/null 2>&1 && { echo "$v is already out"; exit 0; }
+          [ -n "$KEY" ] || { echo "::warning::$v isn't published: there is no ANDROID_KEY among this project's secrets"; exit 0; }
+          base64 -d <<< "$KEY" > "$RUNNER_TEMP/key.p12"
+          $T/apksigner sign --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 --ks-pass pass:mizly Mizly-android.apk; rm "$RUNNER_TEMP/key.p12"
+          $T/apksigner verify --print-certs Mizly-android.apk | tee /dev/stderr | grep -q "CN=Mizly"
+          gh release create "$v" Mizly-android.apk --latest --target "$GITHUB_SHA" --title "Mizly ${v#v}" \
+            --notes "Mizly for phones, tablets and TVs with Android 8 or newer. No account needed: it runs on your own device and connects to your Plex, Jellyfin, Emby and Silo. Coming from a test version? Remove that one first, because Android doesn't install this over it."
       - name: Replace the test build
         run: |
-          # Replaces the files one by one, so the download is never gone, even when this step fails.
+          # The app for our own Mizly, which has a login. The files are replaced one by one, so the download is never gone, even when this step fails.
           gh release view test >/dev/null 2>&1 || gh release create test --prerelease --target "$GITHUB_SHA" --title "Test build" \
             --notes "For phones, tablets and TVs with Android 8 or newer. The pictures are from this build's own test."
-          alone=$(ls *-alone-*.png); mkdir a && mv $alone a/
           gh release upload test mizly.apk *.png --clobber
-          gh release view alone >/dev/null 2>&1 || gh release create alone --prerelease --target "$GITHUB_SHA" --title "Mizly Test" \
-            --notes "Mizly without a server: it runs on your own phone, tablet or TV and needs no account. It installs next to the usual Mizly and changes nothing about it."
-          gh release upload alone mizly-test.apk a/*.png --clobber

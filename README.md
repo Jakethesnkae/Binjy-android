@@ -50,4 +50,4 @@ npx expo run:android --variant release
 GitHub builds every change to `main` and uses the app on an emulated phone and TV (`test/run.ts`), against a real Binjy and a made-up Jellyfin.
 If all of that works, the build replaces the one under Releases.
 
-The app includes parts of [FFmpeg](https://ffmpeg.org) 6.0.1 under the LGPL 2.1, and Google's Media3 under the Apache License 2.0. `modules/player/sound.sh` gets and builds both sources.
+The app includes parts of [FFmpeg](https://ffmpeg.org) 6.1.7 under the LGPL 2.1, and Google's Media3 under the Apache License 2.0. `modules/player/sound.sh` gets and builds both sources.

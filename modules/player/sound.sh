@@ -2,7 +2,7 @@
 # Builds Google's FFmpeg sound decoder for ExoPlayer into android/ffmpeg, for sound that a device has no decoder for: TrueHD, DTS, Dolby Digital.
 # Google has the code but no ready-made file. Media3's version must be the one in android/build.gradle. Needs $ANDROID_HOME with an NDK in it.
 set -euo pipefail
-MEDIA3=1.9.1 FFMPEG=n6.0.1 API=26
+MEDIA3=1.9.1 FFMPEG=n6.1.7 API=26   # not FFmpeg 6.0, which Google names: it can't play TrueHD in stereo
 OUT=$(cd "$(dirname "$0")" && pwd)/android/ffmpeg WORK=$(mktemp -d)
 NDK=$(ls -d "$ANDROID_HOME"/ndk/27.* | sort -V | tail -1) HOST=linux-x86_64
 git clone -q --depth 1 -b $MEDIA3 --filter=blob:none --sparse https://github.com/androidx/media "$WORK/media" && git -C "$WORK/media" sparse-checkout set libraries/decoder_ffmpeg

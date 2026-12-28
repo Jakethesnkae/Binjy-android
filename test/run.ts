@@ -21,9 +21,9 @@ const names = ["Harbor Lights", "Paper Moons", "The Long Orchard", "Night Ferry"
 const ff = (...args: string[]) => run("ffmpeg", "-v", "error", "-y", ...args)
 colors.forEach(([a, b], n) => { for (const [kind, size] of [["p", "400x600"], ["w", "1280x720"]]) ff("-f", "lavfi", "-i", `gradients=s=${size}:c0=0x${a}:c1=0x${b}:x0=0:y0=${size.split("x")[1]}:x1=0:y1=0`, "-frames:v", "1", `${work}/${kind}${n}.jpg`) })
 ff("-f", "lavfi", "-i", "gradients=s=1280x720:r=24:speed=0.02:c0=0x1b2a5c:c1=0x7a3b2e", "-f", "lavfi", "-i", "sine=440", "-t", "90", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", `${work}/film.mp4`)
-// For ExoPlayer: plain green, with a subtitle inside. Then with sound that no emulator can decode by itself, and with sound that only the page passes over.
+// For ExoPlayer: plain green, with a subtitle inside. Then with sound that no emulator can decode by itself, and with sound that only the page passes over. TrueHD is in stereo because FFmpeg 6.0 fails on that.
 await writeFile(work + "/words.srt", "1\n00:00:00,000 --> 00:01:30,000\nI kept the light on for you.\n")
-for (const [name, ...sound] of [["green", "aac"], ["dts", "dca", "-strict", "-2"], ["odd", "wmav2"], ["truehd", "truehd", "-strict", "-2"]]) ff("-f", "lavfi", "-i", "color=0x209040:s=1280x720:r=24", "-f", "lavfi", "-i", "sine=440:r=48000", "-i", work + "/words.srt", "-t", "90", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", ...sound, "-c:s", "srt", `${work}/${name}.mkv`)
+for (const [name, ...sound] of [["green", "aac"], ["dts", "dca", "-strict", "-2"], ["odd", "wmav2"], ["truehd", "truehd", "-strict", "-2", "-ac", "2"]]) ff("-f", "lavfi", "-i", "color=0x209040:s=1280x720:r=24", "-f", "lavfi", "-i", "sine=440:r=48000", "-i", work + "/words.srt", "-t", "90", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", ...sound, "-c:s", "srt", `${work}/${name}.mkv`)
 // Like a film from a 4K disc: Dolby Vision's profile 7, which no emulator takes either.
 ff("-i", "test/disc.mkv", "-f", "lavfi", "-i", "sine=440:r=48000", "-t", "90", "-c:v", "copy", "-c:a", "aac", `${work}/disc.mkv`)
 const FILES: Record<string, [string, string]> = {f6: ["disc.mkv", "aac"], f7: ["truehd.mkv", "truehd"], f3: ["green.mkv", "aac"], f4: ["dts.mkv", "dts"], f5: ["odd.mkv", "wmav2"]}
@@ -226,11 +226,11 @@ try {
   })
 
   // ExoPlayer, behind the page
+  const playerSays = () => adb("logcat", "-d", "-v", "raw", "ExoPlayerImplInternal:W", "MediaCodecVideoRenderer:V", "MediaCodecRenderer:V", "MediaCodecInfo:V", "ffmpeg_jni:V", "MediaCodec:W", "CCodec:W", "*:S").split("\n").filter(l => l.trim() && !/^\s*at |^-----/.test(l)).slice(-9).map(l => l.slice(0, 400)).join("\n")
   const watch = async (id: string) => {
     await js(`location.hash = "#/item/" + home.rows[0].items[0].server + "/${id}"`); await page("its page", `location.hash.endsWith("/${id}") && !!document.querySelector(".acts .main")`); await sleep(1)
     await js(`document.querySelector(".acts .main").click()`); await page("the film", "video.currentTime > 3").catch(async e => {
-      const heard = adb("logcat", "-d", "-v", "raw", "ExoPlayerImplInternal:W", "MediaCodecVideoRenderer:V", "MediaCodecRenderer:V", "MediaCodecInfo:V", "FfmpegLibrary:V", "LibraryLoader:V", "DefaultRenderersFactory:V", "*:S").split("\n").filter(l => l.trim() && !/^\s*at /.test(l)).slice(-9).map(l => l.slice(0, 400))
-      throw Error([said(e), await js(`JSON.stringify([own, spare, video.currentTime, video.error?.message, $("how").textContent, $("people").textContent, aboutOwn(), logs.slice(-4)])`), ...heard].join("\n"))
+      throw Error([said(e), await js(`JSON.stringify([own, spare, video.currentTime, video.error?.message, $("how").textContent, $("people").textContent, logs.slice(-4)])`), playerSays()].join("\n"))
     })
   }
   const see = (name: string, area = "crop=8:8:iw/2:ih/4") => { shot(name); return [...run("ffmpeg", "-v", "error", "-i", `${pictures}${process.argv[2]}-${name}.png`, "-vf", area + ",scale=1:1,format=rgb24", "-f", "rawvideo", "-")] as number[] }
@@ -271,7 +271,7 @@ try {
     await watch(id); await sleep(1); await js(`setPref("stats", true)`); await sleep(1.5)
     const byPage = id === "f5", about = await js(`$("stats").textContent`); note(what, (await js(`[own, $("how").textContent, video.error?.message].join(", ")`) + ", " + about).replaceAll("\n", ", "))
     await js(`setPref("stats", false)`)
-    if (await js("own") === byPage) throw Error(byPage ? "ExoPlayer kept a film without sound" : "ExoPlayer didn't play it: " + await js("spare"))
+    if (await js("own") === byPage) throw Error(byPage ? "ExoPlayer kept a film without sound" : "ExoPlayer didn't play it: " + playerSays())
     await js(`box.classList.add("quiet")`); await sleep(1); const color = see(what, tv ? undefined : "crop=8:8:iw/2:ih/2")
     if (!green(color)) throw Error(`the picture isn't there: ${color}`)
     await js(`$("close").click()`); await sleep(1)

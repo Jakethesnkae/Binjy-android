@@ -6,7 +6,7 @@ import {mkdirSync, mkdtempSync, readFileSync} from "node:fs"
 import {writeFile} from "node:fs/promises"
 import {tmpdir} from "node:os"
 
-const tv = process.argv[2] === "tv", APP = "io.github.jakethesnkae.binjy", HOST = "10.0.2.2:8000"
+const tv = process.argv[2] === "tv", ALONE = process.argv[3] === "alone", APP = "io.github.jakethesnkae.binjy" + (ALONE ? ".test" : ""), HOST = "10.0.2.2:8000"
 const work = mkdtempSync(tmpdir() + "/media-"), pictures = new URL("pictures/", import.meta.url).pathname, notes: string[] = []
 mkdirSync(pictures, {recursive: true})
 const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, {maxBuffer: 1 << 28, timeout: 120000, stdio: ["ignore", "pipe", "pipe"]})
@@ -59,7 +59,7 @@ let binjy = startBinjy()
 const KEYS: Record<string, number> = {home: 3, back: 4, up: 19, down: 20, left: 21, right: 22, ok: 23, enter: 66, delete: 67}
 const press = async (...keys: string[]) => { for (const k of keys) { adb("shell", "input", "keyevent", String(KEYS[k])); await sleep(.7) } }
 const type = async (text: string) => { adb("shell", "input", "text", text); await sleep(.7) }
-const shot = (name: string) => run("sh", "-c", `adb exec-out screencap -p > ${pictures}${process.argv[2]}-${name}.png`)
+const shot = (name: string) => run("sh", "-c", `adb exec-out screencap -p > ${pictures}${process.argv.slice(2).join("-")}-${name}.png`)
 async function until<T>(what: string, check: () => T | Promise<T>, seconds = 40): Promise<T> {
   let last: unknown
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(.5)) try { const got = await check(); if (got) return got; last = got } catch (e) { last = said(e) }
@@ -100,7 +100,31 @@ try {
   // A new emulator restarts Google's own services for a while, and Android then closes every app that uses them.
   await sleep(tv ? 120 : 30)
   adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  // Android's one-time tip about full screen, which takes the first Back
-  adb("install", "-r", "tested.apk")
+  adb("install", "-r", ALONE ? "alone.apk" : "tested.apk")
+
+  if (ALONE) {   // Binjy Test: Binjy runs on the device itself, so the one next to this test isn't needed
+    binjy.kill()
+    const began = Date.now()
+    start(); await page("the welcome screen without a server", `document.querySelector(".first h1")?.textContent === "Binjy"`, 60)
+    note("welcome after", (Date.now() - began) / 1000 + " s"); await sleep(1); shot("welcome")
+    if (tv) note("remote starts on", await js(FOCUS))
+    const came = await js(`api("/api/connect", {type: "jellyfin", address: "10.0.2.2:9001", username: "jake", password: "pw"}).then(() => { forgetHome(); return "connected" }, String)`)
+    note("connecting", came); if (came !== "connected") throw Error(came)
+    await js(`location.hash = "#/"; route()`); await page("posters", `document.querySelectorAll(".card").length > 5`); await sleep(1); shot("home")
+    await js(`getItem(home.rows[0].items[0].server, "f3").then(i => openPlayer("Green", {server: i.server, id: "f3"}, 0, i))`)
+    await page("a film with ExoPlayer", `own && video.currentTime > 2 && !video.paused`, 60); await sleep(1); shot("film")
+    note("how", await js(`$("how").textContent`)); await js("closePlayer()")
+    // Names on the internet, which programs on Android can only look up through the system
+    note("names", await js(`api("/api/connect", {type: "jellyfin", address: "https://github.com", username: "a", password: "b"}).catch(e => e.message)`))
+    // Android may stop the program behind the app's back
+    adb("shell", "input", "keyevent", "3"); await sleep(2)
+    adb("root"); await sleep(3); adb("shell", "pkill -9 libbinjy.so || true"); await sleep(1)
+    start(); await page("the same after Android stopped it", `document.querySelectorAll(".card").length > 5`, 60)
+    adb("shell", "am", "force-stop", APP); await sleep(3)
+    if (adb("shell", "ps -A | grep -c libbinjy || true").trim() !== "0") throw Error("it outlived the app")
+    start(); await page("everything remembered", `document.querySelectorAll(".card").length > 5`, 60); shot("again")
+    console.log("::notice::" + notes.join("%0A")); process.exit()
+  }
 
   // It opens the usual address by itself. Nothing on the internet answers here, so the test doesn't depend on the real one.
   adb("shell", "settings", "put", "global", "http_proxy", "127.0.0.1:1")

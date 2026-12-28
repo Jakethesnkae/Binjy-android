@@ -51,3 +51,12 @@ GitHub builds every change to `main` and uses the app on an emulated phone and T
 If all of that works, the build replaces the one under Releases.
 
 The app includes parts of [FFmpeg](https://ffmpeg.org) 6.1.7 under the LGPL 2.1, and Google's Media3 under the Apache License 2.0. `modules/player/sound.sh` gets and builds both sources.
+
+## Binjy Test
+
+[Binjy Test](https://github.com/Jakethesnkae/Binjy-android/releases/tag/alone) is this app with Binjy itself inside it: no server and no account. It runs [Binjy](https://github.com/Jakethesnkae/Binjy)
+as a program of its own on the device (`modules/player/server.sh` fetches it, `Server.kt` starts it), only for this app. Building with `BINJY_ALONE=1` makes it.
+
+## License
+
+[MIT](LICENSE)

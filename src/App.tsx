@@ -1,10 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import * as ScreenOrientation from "expo-screen-orientation"
 import {useEffect, useRef, useState} from "react"
-import {Alert, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StatusBar, StyleSheet, Text, TextInput, View} from "react-native"
+import {Alert, AppState, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StatusBar, StyleSheet, Text, TextInput, View} from "react-native"
 import {SafeAreaProvider, SafeAreaView} from "react-native-safe-area-context"
 import {WebView} from "react-native-webview"
-import {Film, full, near, type FilmPlayer} from "../modules/player"
+import {door, Film, full, near, type FilmPlayer} from "../modules/player"
 import {version} from "../package.json"
 import {addressOf, findBinjy} from "./address"
 import {carry, heard as heardLately, home, who} from "./home"
@@ -19,6 +19,7 @@ export default function App() {
   const [asking, setAsking] = useState(false)
   const [lost, setLost] = useState("")
   const [wide, setWide] = useState(false)   // the player fills the screen, bars and all
+  const alone = useRef("")   // the address of the Binjy inside this app, if there is one
   const web = useRef<WebView<object>>(null), film = useRef<FilmPlayer>(null), page = useRef({url: "", canGoBack: false}), focused = useRef(0)
 
   const open = (server: string, url = server + "/") => {
@@ -28,6 +29,7 @@ export default function App() {
   }
   /** Opens binjy:https://address/#/room/… and says whether it was one of those. */
   const follow = (link: string | null | undefined) => {
+    if (alone.current) return false
     const url = link?.match(/^binjy:(https?:\/\/.*)/i)?.[1], server = addressOf(url)
     if (!url || !server) return false
     if (server === saved) open(server, url)
@@ -36,7 +38,16 @@ export default function App() {
     return server === saved
   }
   useEffect(() => { void heardLately() }, [])
-  useEffect(() => { AsyncStorage.getItem("server").catch(() => null).then(s => setSaved(s ?? USUAL)) }, [])
+  /** Opens the Binjy inside this app. It gets another address when Android stopped it in the background. */
+  const enter = () => door().then(to => {
+    if (to && to !== alone.current) { const server = addressOf(to)!; alone.current = to; page.current = {url: "", canGoBack: false}; setLost(""); setAt(at => ({server, url: to, turn: (at?.turn ?? 0) + 1})) }
+    return !!to
+  })
+  useEffect(() => {
+    enter().catch(e => { setLost(String(e)); return true }).then(inside => { if (!inside) AsyncStorage.getItem("server").catch(() => null).then(s => setSaved(s ?? USUAL)) })
+    const s = AppState.addEventListener("change", now => { if (now === "active" && alone.current) enter().catch(() => {}) })
+    return () => s.remove()
+  }, [])
   useEffect(() => {
     if (saved === undefined) return
     Linking.getInitialURL().catch(() => null).then(link => { if (!follow(link) && saved) open(saved) })
@@ -100,11 +111,11 @@ export default function App() {
         onNavigationStateChange={n => { page.current = {url: n.url, canGoBack: n.canGoBack} }}
         // Once per start, and before the page has anything on it: Android then picks the first link, and that would take the remote away from where it was.
         onLoadStart={() => { film.current?.stop().catch(() => {}); if (!panel && focused.current !== at.turn) { focused.current = at.turn; web.current?.requestFocus() } }}
-        onError={e => setLost(e.nativeEvent.description.startsWith("SSL") ? "This device doesn't trust its security certificate." : "Check that it's running and that this device is connected.")}
-        onRenderProcessGone={() => setAt({...at, url: at.server + "/", turn: at.turn + 1})} renderError={() => <View style={look.ground} />}
+        onError={e => alone.current ? void setTimeout(() => { alone.current = ""; enter().catch(() => {}) }, 1000) : setLost(e.nativeEvent.description.startsWith("SSL") ? "This device doesn't trust its security certificate." : "Check that it's running and that this device is connected.")}
+        onRenderProcessGone={() => setAt({...at, url: alone.current || at.server + "/", turn: at.turn + 1})} renderError={() => <View style={look.ground} />}
         webviewDebuggingEnabled />{/* lets the test look inside the page; on a real device it takes a cable and permission */}
     </View>}
-    {panel && (lost && !asking ? <Panel title={`Can't reach ${at!.server}`} text={lost}>
+    {panel && (lost && !at ? <Panel title="Binjy couldn't start" text={lost}><Choice text="Try again" main onPress={() => { enter().catch(e => setLost(String(e))) }} /></Panel> : lost && !asking ? <Panel title={`Can't reach ${at!.server}`} text={lost}>
       <Choice text="Try again" main onPress={() => open(at!.server)} />
       <Choice text="Change address" onPress={() => setAsking(true)} />
     </Panel> : <Ask saved={saved && saved !== USUAL ? saved : ""} done={server => { AsyncStorage.setItem("server", server).catch(() => {}); setSaved(server); open(server) }} />)}

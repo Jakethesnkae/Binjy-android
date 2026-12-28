@@ -15,6 +15,7 @@ android {
   }
   // Made by ../sound.sh. Without it the app works too, but plays only the sound that the device can decode.
   sourceSets.main { java.srcDir 'ffmpeg/java'; jniLibs.srcDir 'ffmpeg/jniLibs' }
+  if (System.getenv('BINJY_ALONE')) sourceSets.main.jniLibs.srcDir 'server'   // Binjy itself, from ../server.sh
 }
 
 dependencies {

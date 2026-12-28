@@ -40,10 +40,24 @@ jobs:
           $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android binjy.apk && $T/apksigner verify binjy.apk
           echo "::notice::tested $(stat -c %s tested.apk), to install $(stat -c %s binjy.apk): $(unzip -l binjy.apk | grep -o 'lib/[^/]*' | sort -u | tr '\n' ' ')"
         env: {EXPO_NO_TELEMETRY: 1}
+      # Binjy Test: the same app with Binjy inside it, so it needs no server.
+      - name: Build Binjy Test
+        run: |
+          bash modules/player/server.sh
+          npx expo prebuild -p android --no-install --clean
+          cp ~/.android/debug.keystore android/app/debug.keystore
+          (cd android && ./gradlew --build-cache assembleRelease > ../log.txt 2>&1) || { tail -80 log.txt; grep -E 'error:|^e: |FAILED|wrong:|^> |Error:' log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+          cp android/app/build/outputs/apk/release/app-release.apk alone.apk
+          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          cp alone.apk slim.apk && zip -qd slim.apk 'lib/x86*'
+          $T/zipalign -P 16 -f 4 slim.apk binjy-test.apk
+          $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android binjy-test.apk && $T/apksigner verify binjy-test.apk
+          echo "::notice::Binjy Test: $(stat -c %s binjy-test.apk), $(unzip -l binjy-test.apk | grep -c libbinjy) x Binjy"
+        env: {EXPO_NO_TELEMETRY: 1, BINJY_ALONE: 1}
       - uses: actions/upload-artifact@v7
-        with: {name: apk, path: binjy.apk}
+        with: {name: apk, path: "binjy.apk\nbinjy-test.apk"}
       - uses: actions/upload-artifact@v7
-        with: {name: tested, path: tested.apk}
+        with: {name: tested, path: "tested.apk\nalone.apk"}
   try:
     needs: build
     runs-on: ubuntu-24.04
@@ -82,6 +96,7 @@ jobs:
           emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.txt 2>&1 &
           PID=$!
           for n in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; kill -0 $PID && [ $n -lt 100 ] || { tail -8 emulator.txt | sed 's/^/::error::/'; exit 1; }; sleep 3; done
+          node test/run.ts ${{matrix.kind}} alone
           node test/run.ts ${{matrix.kind}}
       - uses: actions/upload-artifact@v7
         if: always()
@@ -100,4 +115,8 @@ jobs:
           # Replaces the files one by one, so the download is never gone, even when this step fails.
           gh release view test >/dev/null 2>&1 || gh release create test --prerelease --target "$GITHUB_SHA" --title "Test build" \
             --notes "For phones, tablets and TVs with Android 8 or newer. The pictures are from this build's own test."
+          alone=$(ls *-alone-*.png); mkdir a && mv $alone a/
           gh release upload test binjy.apk *.png --clobber
+          gh release view alone >/dev/null 2>&1 || gh release create alone --prerelease --target "$GITHUB_SHA" --title "Binjy Test" \
+            --notes "Binjy without a server: it runs on your own phone, tablet or TV and needs no account. It installs next to the usual Binjy and changes nothing about it."
+          gh release upload alone binjy-test.apk a/*.png --clobber

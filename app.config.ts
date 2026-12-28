@@ -29,15 +29,18 @@ const withDark: ConfigPlugin = config => withAndroidColors(withAndroidStyles(con
   return c
 }), c => { c.modResults = AndroidConfig.Colors.assignColorValue(c.modResults, {name: "ground", value: "#101012"}); return c })
 
+// Binjy Test has Binjy itself inside it and needs no server. It installs next to the usual app.
+const ALONE = !!process.env.BINJY_ALONE
+
 const config: ExpoConfig = {
-  name: "Binjy",
+  name: ALONE ? "Binjy Test" : "Binjy",
   slug: "binjy",
-  version,
-  scheme: "binjy",   // "Open in the Binjy app" on invite links: binjy:https://address/#/room/…
+  version: ALONE ? "0.7.0" : version,
+  scheme: ALONE ? "binjytest" : "binjy",   // "Open in the Binjy app" on invite links: binjy:https://address/#/room/…
   icon: "assets/icon.png",
   platforms: ["android"],
   android: {
-    package: "io.github.jakethesnkae.binjy",
+    package: "io.github.jakethesnkae.binjy" + (ALONE ? ".test" : ""),
     versionCode: 12,
     allowBackup: false,
     adaptiveIcon: {foregroundImage: "assets/icon-front.png", backgroundColor: "#ffffff"},

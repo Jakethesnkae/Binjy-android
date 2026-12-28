@@ -53,6 +53,11 @@ class PlayerModule : Module() {
       Unit
     }.runOnQueue(Queues.MAIN)
 
+    AsyncFunction("door") { promise: Promise ->
+      thread { runCatching { Server.door(appContext.reactContext!!) }.fold({ promise.resolve(it) }, { promise.reject("DOOR", it.message, it) }) }
+      Unit
+    }
+
     AsyncFunction("near") { promise: Promise ->
       thread { runCatching { near(appContext.reactContext!!) }.fold({ promise.resolve(it) }, { promise.resolve(emptyList<Any>()) }) }
       Unit

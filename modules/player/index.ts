@@ -10,5 +10,8 @@ export const Film: ComponentType<FilmProps> = requireNativeView<FilmProps>("Binj
 /** Media servers that answer on the same network. */
 export const near = () => requireNativeModule<{near(): Promise<{type: string, address: string}[]>}>("BinjyPlayer").near()
 
+/** Starts the Binjy inside this app if it isn't running, and gives the address that lets the page in. It is "" in the app that opens a Binjy elsewhere. */
+export const door = () => requireNativeModule<{door(): Promise<string>}>("BinjyPlayer").door()
+
 /** Hides or shows Android's own bars. */
 export const full = (on: boolean) => requireNativeModule<{full(on: boolean): Promise<void>}>("BinjyPlayer").full(on)

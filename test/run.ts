@@ -16,8 +16,8 @@ const said = (e: unknown) => e instanceof Error ? e.message : String(e)
 const note = (what: string, value: unknown) => { console.log(what, value); notes.push(`${what}: ${value}`) }
 
 // ---------- something to watch
-const colors = [["1b2a5c", "f2a65a"], ["3a1c4d", "f7c8c8"], ["0f3d3e", "d8e59a"], ["40120f", "ffd166"], ["12263a", "9ad1d4"], ["2d1e4f", "e0aaff"]]
-const names = ["Harbor Lights", "Paper Moons", "The Long Orchard", "Night Ferry", "Copper Sky", "Glass Garden"]
+const colors = [["1b2a5c", "f2a65a"], ["3a1c4d", "f7c8c8"], ["0f3d3e", "d8e59a"], ["40120f", "ffd166"], ["12263a", "9ad1d4"], ["2d1e4f", "e0aaff"], ["1f3b2c", "cfe8b0"]]
+const names = ["Harbor Lights", "Paper Moons", "The Long Orchard", "Night Ferry", "Copper Sky", "Glass Garden", "Tall Grass"]
 const ff = (...args: string[]) => run("ffmpeg", "-v", "error", "-y", ...args)
 colors.forEach(([a, b], n) => { for (const [kind, size] of [["p", "400x600"], ["w", "1280x720"]]) ff("-f", "lavfi", "-i", `gradients=s=${size}:c0=0x${a}:c1=0x${b}:x0=0:y0=${size.split("x")[1]}:x1=0:y1=0`, "-frames:v", "1", `${work}/${kind}${n}.jpg`) })
 ff("-f", "lavfi", "-i", "gradients=s=1280x720:r=24:speed=0.02:c0=0x1b2a5c:c1=0x7a3b2e", "-f", "lavfi", "-i", "sine=440", "-t", "90", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", `${work}/film.mp4`)
@@ -26,8 +26,8 @@ await writeFile(work + "/words.srt", "1\n00:00:00,000 --> 00:01:30,000\nI kept t
 for (const [name, ...sound] of [["green", "aac"], ["dts", "dca", "-strict", "-2"], ["odd", "wmav2"]]) ff("-f", "lavfi", "-i", "color=0x209040:s=1280x720:r=24", "-f", "lavfi", "-i", "sine=440:r=48000", "-i", work + "/words.srt", "-t", "90", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", ...sound, "-c:s", "srt", `${work}/${name}.mkv`)
 // Like a film from a 4K disc: Dolby Vision's profile 7, which no emulator takes either, and TrueHD.
 ff("-i", "test/disc.mkv", "-f", "lavfi", "-i", "sine=440:r=48000", "-t", "90", "-c:v", "copy", "-c:a", "truehd", "-strict", "-2", `${work}/disc.mkv`)
-const FILES: Record<string, [string, string]> = {f2: ["disc.mkv", "truehd"], f3: ["green.mkv", "aac"], f4: ["dts.mkv", "dts"], f5: ["odd.mkv", "wmav2"]}
-const inside = (id: string) => id in FILES && [{Type: "Video", Index: 0, Codec: id === "f2" ? "hevc" : "h264"}, {Type: "Audio", Index: 1, Codec: FILES[id][1], DisplayTitle: "English"}, ...(id === "f3" ? [{Type: "Subtitle", Index: 2, Codec: "subrip", DisplayTitle: "English"}] : [])]
+const FILES: Record<string, [string, string]> = {f6: ["disc.mkv", "truehd"], f3: ["green.mkv", "aac"], f4: ["dts.mkv", "dts"], f5: ["odd.mkv", "wmav2"]}
+const inside = (id: string) => id in FILES && [{Type: "Video", Index: 0, Codec: id === "f6" ? "hevc" : "h264"}, {Type: "Audio", Index: 1, Codec: FILES[id][1], DisplayTitle: "English"}, ...(id === "f3" ? [{Type: "Subtitle", Index: 2, Codec: "subrip", DisplayTitle: "English"}] : [])]
 const subtitles = `[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Default,Arial,48,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,0,2,20,20,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:01:30.00,Default,,0,0,0,,I kept the light on for you.\n`
 const film = (n: number) => ({Id: "f" + n, Type: "Movie", Name: names[n], ProductionYear: 2020 + n, OfficialRating: "PG-13", RunTimeTicks: 9e8, Overview: "Two old friends reopen the harbor light and find that someone has kept it burning every winter since they left.",
@@ -264,7 +264,7 @@ try {
     if (!tv) { await press("back"); await page("out of full screen", "!document.fullscreenElement && !box.hidden", 8) }
     await js(`$("close").click()`); await sleep(1.5); see("exo-closed")
   })
-  for (const [id, what] of [["f4", "dts"], ["f2", "disc"], ["f5", "odd"]]) await part(what, async () => {
+  for (const [id, what] of [["f4", "dts"], ["f6", "disc"], ["f5", "odd"]]) await part(what, async () => {
     await watch(id); await sleep(1); await js(`setPref("stats", true)`); await sleep(1.5)
     const byPage = id === "f5", about = await js(`$("stats").textContent`); note(what, (await js(`[own, $("how").textContent, video.error?.message].join(", ")`) + ", " + about).replaceAll("\n", ", "))
     await js(`setPref("stats", false)`)

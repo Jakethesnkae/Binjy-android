@@ -1,11 +1,11 @@
 # Mizly for Android and Android TV
 
 One app for phones, tablets and TVs. It opens `app.mizly.org` full screen, where anyone can make an account. Any other
-[Mizly](https://github.com/Jakethesnkae/Mizly) works too.
+[Mizly](https://github.com/Mizlytv/Mizly) works too.
 
 ## Install the test build
 
-Download `mizly.apk` from [Releases](https://github.com/Jakethesnkae/Mizly-android/releases) and open it. Android asks once whether your
+Download `mizly.apk` from [Releases](https://github.com/Mizlytv/Mizly-android/releases) and open it. Android asks once whether your
 browser may install apps. It needs Android 8 or newer.
 
 On a TV, send the file over with an app such as *Send files to TV*, or run `adb install mizly.apk` from a computer.
@@ -54,7 +54,7 @@ The app includes parts of [FFmpeg](https://ffmpeg.org) 6.1.7 under the LGPL 2.1,
 
 ## Mizly Test
 
-[Mizly Test](https://github.com/Jakethesnkae/Mizly-android/releases/tag/alone) is this app with Mizly itself inside it: no server and no account. It runs [Mizly](https://github.com/Jakethesnkae/Mizly)
+[Mizly Test](https://github.com/Mizlytv/Mizly-android/releases/tag/alone) is this app with Mizly itself inside it: no server and no account. It runs [Mizly](https://github.com/Mizlytv/Mizly)
 as a program of its own on the device (`modules/player/server.sh` fetches it, `Server.kt` starts it), only for this app. Building with `MIZLY_ALONE=1` makes it.
 
 ## License

@@ -2,7 +2,7 @@
 # Fetches Mizly itself for the app that needs no server. Mizly's own repository makes it at every change.
 set -euo pipefail
 cd "$(dirname "$0")/android"
-from=https://github.com/Jakethesnkae/Mizly/releases/download/apps
+from=https://github.com/Mizlytv/Mizly/releases/download/apps
 curl -fsSL $from/sums.txt -o /tmp/sums.txt
 while read -r go android; do
   mkdir -p server/$android && curl -fsSL $from/mizly-android-$go -o server/$android/libmizly.so

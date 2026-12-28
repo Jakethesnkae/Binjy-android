@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
-        with: {repository: Jakethesnkae/Mizly, ref: "${{env.MIZLY}}", path: mizly}
+        with: {repository: Mizlytv/Mizly, ref: "${{env.MIZLY}}", path: mizly}
       - uses: actions/setup-node@v7
         with: {node-version: 24}
       - uses: actions/setup-go@v7

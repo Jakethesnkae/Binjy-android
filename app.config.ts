@@ -35,13 +35,13 @@ const ALONE = !!process.env.BINJY_ALONE
 const config: ExpoConfig = {
   name: ALONE ? "Binjy Test" : "Binjy",
   slug: "binjy",
-  version: ALONE ? "0.7.0" : version,
+  version: ALONE ? "0.7.1" : version,
   scheme: ALONE ? "binjytest" : "binjy",   // "Open in the Binjy app" on invite links: binjy:https://address/#/room/…
   icon: "assets/icon.png",
   platforms: ["android"],
   android: {
     package: "io.github.jakethesnkae.binjy" + (ALONE ? ".test" : ""),
-    versionCode: 12,
+    versionCode: ALONE ? 13 : 12,
     allowBackup: false,
     adaptiveIcon: {foregroundImage: "assets/icon-front.png", backgroundColor: "#ffffff"},
     blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.VIBRATE"],

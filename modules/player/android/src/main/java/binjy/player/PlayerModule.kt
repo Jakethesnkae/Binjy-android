@@ -124,6 +124,10 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     own.addAnalyticsListener(object : AnalyticsListener {
       override fun onAudioTrackInitialized(at: AnalyticsListener.EventTime, sound: AudioSink.AudioTrackConfig) =
         tell("audio-out-params", mapOf("format" to if (Util.isEncodingLinearPcm(sound.encoding)) "pcm" else "spdif", "channel-count" to Integer.bitCount(sound.channelConfig)))
+      // The rest is only for the page's playback stats.
+      override fun onVideoDecoderInitialized(at: AnalyticsListener.EventTime, name: String, since: Long, took: Long) = tell("hwdec-current", name)
+      override fun onAudioDecoderInitialized(at: AnalyticsListener.EventTime, name: String, since: Long, took: Long) = tell("audio-decoder", name)
+      override fun onBandwidthEstimate(at: AnalyticsListener.EventTime, took: Int, bytes: Long, bits: Long) = tell("cache-speed", bits / 8)
     })
     screen.visibility = View.VISIBLE
     screen.player = own
@@ -180,8 +184,14 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
       val dolby = format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION
       tell("video-params", mapOf("w" to format.width, "h" to format.height, "gamma" to if (dolby) "pq" else gamma, "colormatrix" to if (dolby) "dolbyvision" else ""))
       tell("video-target-params", mapOf("gamma" to if (display?.isHdr == true && (dolby || gamma != "bt.1886")) "pq" else "bt.1886"))
-      if (format.frameRate > 0) tell("container-fps", format.frameRate.toDouble())
-      tell("audio-codec-name", sound?.getTrackFormat(0)?.sampleMimeType?.substringAfter("/"))
+      tell("container-fps", if (format.frameRate > 0) format.frameRate.toDouble() else null)
+      tell("video-codec", format.sampleMimeType?.substringAfter("/"))
+      tell("video-bitrate", if (format.bitrate > 0) format.bitrate else null)
+      val heard = sound?.getTrackFormat(0)
+      tell("audio-codec-name", heard?.sampleMimeType?.substringAfter("/"))
+      tell("audio-bitrate", if (heard != null && heard.bitrate > 0) heard.bitrate else null)
+      tell("audio-params", if (heard != null && heard.sampleRate > 0) mapOf("samplerate" to heard.sampleRate, "channel-count" to heard.channelCount) else null)
+      tell("audio-decoder", null)   // until one is needed: a receiver may take the sound as it is
     }
 
     override fun onPlaybackStateChanged(state: Int) {

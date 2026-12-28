@@ -15,7 +15,7 @@ export function addressOf(text: string | null | undefined): string | null {
 }
 
 /** Where Mizly answers, after any redirects, or null if something else does. Throws when nothing answers. */
-export async function findBinjy(address: string): Promise<string | null> {
+export async function findMizly(address: string): Promise<string | null> {
   const late = new AbortController(), timer = setTimeout(() => late.abort(), 8000)
   try {
     const answer = await fetch(address + "/api/auth/options", {signal: late.signal})

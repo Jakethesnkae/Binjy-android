@@ -1,12 +1,12 @@
 // Uses the real app on a running emulator, against a real Mizly and a made-up Jellyfin: node test/run.ts phone|tv
-// Expects ./tested.apk, a built ./binjy/binjy, ffmpeg and adb.
+// Expects ./tested.apk, a built ./mizly/mizly, ffmpeg and adb.
 import {execFileSync, spawn} from "node:child_process"
 import {createServer} from "node:http"
 import {mkdirSync, mkdtempSync, readFileSync} from "node:fs"
 import {writeFile} from "node:fs/promises"
 import {tmpdir} from "node:os"
 
-const tv = process.argv[2] === "tv", ALONE = process.argv[3] === "alone", APP = "io.github.jakethesnkae.binjy" + (ALONE ? ".test" : ""), HOST = "10.0.2.2:8000"
+const tv = process.argv[2] === "tv", ALONE = process.argv[3] === "alone", APP = "io.github.jakethesnkae.mizly" + (ALONE ? ".test" : ""), HOST = "10.0.2.2:8000"
 const work = mkdtempSync(tmpdir() + "/media-"), pictures = new URL("pictures/", import.meta.url).pathname, notes: string[] = []
 mkdirSync(pictures, {recursive: true})
 const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, {maxBuffer: 1 << 28, timeout: 120000, stdio: ["ignore", "pipe", "pipe"]})
@@ -52,8 +52,8 @@ createServer((req, res) => {
   json({Items: []})
 }).listen(9001)
 createServer((_, res) => res.setHeader("Content-Type", "application/json").end(`{"ServerName":"Attic","Version":"4.9","Id":"x"}`)).listen(9002)
-const data = mkdtempSync(tmpdir() + "/data-"), startBinjy = () => spawn("./binjy", {cwd: "binjy", env: {...process.env, DATA_DIR: data, PORT: "8000"}, stdio: "inherit"})
-let binjy = startBinjy()
+const data = mkdtempSync(tmpdir() + "/data-"), startMizly = () => spawn("./mizly", {cwd: "mizly", env: {...process.env, DATA_DIR: data, PORT: "8000"}, stdio: "inherit"})
+let mizly = startMizly()
 
 // ---------- hands and eyes
 const KEYS: Record<string, number> = {home: 3, back: 4, up: 19, down: 20, left: 21, right: 22, ok: 23, enter: 66, delete: 67}
@@ -103,7 +103,7 @@ try {
   adb("install", "-r", ALONE ? "alone.apk" : "tested.apk")
 
   if (ALONE) {   // Mizly Test: Mizly runs on the device itself, so the one next to this test isn't needed
-    binjy.kill()
+    mizly.kill()
     const began = Date.now()
     start(); await page("the welcome screen without a server", `document.querySelector(".first h1")?.textContent === "Mizly"`, 60)
     note("welcome after", (Date.now() - began) / 1000 + " s"); await sleep(1); shot("welcome")
@@ -118,22 +118,22 @@ try {
     note("names", await js(`api("/api/connect", {type: "jellyfin", address: "https://github.com", username: "a", password: "b"}).catch(e => e.message)`))
     // Android may stop the program behind the app's back
     adb("shell", "input", "keyevent", "3"); await sleep(2)
-    adb("root"); await sleep(3); adb("shell", "pkill -9 libbinjy.so || true"); await sleep(1)
+    adb("root"); await sleep(3); adb("shell", "pkill -9 libmizly.so || true"); await sleep(1)
     start(); await page("the same after Android stopped it", `document.querySelectorAll(".card").length > 5`, 60)
     adb("shell", "am", "force-stop", APP); await sleep(3)
-    if (adb("shell", "ps -A | grep -c libbinjy || true").trim() !== "0") throw Error("it outlived the app")
+    if (adb("shell", "ps -A | grep -c libmizly || true").trim() !== "0") throw Error("it outlived the app")
     start(); await page("everything remembered", `document.querySelectorAll(".card").length > 5`, 60); shot("again")
     console.log("::notice::" + notes.join("%0A")); process.exit()
   }
 
   // It opens the usual address by itself. Nothing on the internet answers here, so the test doesn't depend on the real one.
   adb("shell", "settings", "put", "global", "http_proxy", "127.0.0.1:1")
-  start(); await sees("reach https://app.metadb.net"); shot("first")
+  start(); await sees("reach https://app.mizly.org"); shot("first")
   adb("shell", "settings", "put", "global", "http_proxy", ":0")
 
   // Another address
   await tap("Change address"); await sees("Where is your Mizly")
-  await sees("app.metadb.net")
+  await sees("app.mizly.org")
   await type("10.0.2.2:9999"); await press("enter")
   await sees("No answer from http://10.0.2.2:9999")
   shot("address")
@@ -310,16 +310,16 @@ try {
   }
   })
   await part("links", async () => {
-  link(`binjy:http://${HOST}/#/settings`); await page("a link to our own Mizly", `location.hash === "#/settings" && document.body.textContent.includes("Change Mizly")`)
-  link("binjy:http://10.0.2.2:9001/#/room/X"); await sees("Open another Mizly"); await sleep(.5); shot("other"); await press("back")
-  await js(`document.querySelector("a[href='binjy:servers']").click()`); await sees("Where is your Mizly"); await press("back")
+  link(`mizly:http://${HOST}/#/settings`); await page("a link to our own Mizly", `location.hash === "#/settings" && document.body.textContent.includes("Change Mizly")`)
+  link("mizly:http://10.0.2.2:9001/#/room/X"); await sees("Open another Mizly"); await sleep(.5); shot("other"); await press("back")
+  await js(`document.querySelector("a[href='mizly:servers']").click()`); await sees("Where is your Mizly"); await press("back")
   await until("the page again", () => js("document.visibilityState === 'visible'"))
   })
 
   // Mizly is off, then on again, and the sign-in is still there
-  adb("shell", "am", "force-stop", APP); binjy.kill(); await sleep(2)
+  adb("shell", "am", "force-stop", APP); mizly.kill(); await sleep(2)
   start(); await sees("reach http"); shot("lost")
-  binjy = startBinjy()
+  mizly = startMizly()
   await until("Mizly", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
   await press(tv ? "ok" : "enter"); await page("still signed in", `document.querySelectorAll(".card").length > 5`)
 
@@ -327,11 +327,11 @@ try {
   await part("Back leaves the app", async () => { await press("back"); await until("the app closed", () => !inFront().includes(APP), 10) })
   if (problems.length) throw Error(problems.join("\n"))
   console.log("::notice::" + notes.join("%0A"))
-  binjy.kill(); process.exit()
+  mizly.kill(); process.exit()
 } catch (e) {
   shot("failed")
-  const crash = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|AndroidRuntime: (Caused|java|com\.facebook|at io)|ReactNativeJS|Fatal signal|Abort message|DEBUG *: +(#0\d|signal)|lowmemorykiller: Kill|chromium: .*FATAL|RNCWebViewClient|cr_ChildProc|Renderer process|webview_service|WebView.*(killed|crash|died)|(died|Killing|crash).*(binjy|webview)|binjy.*(died|crash)/i.test(l)).map(l => l.slice(19, 230)).slice(-30)
+  const crash = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|AndroidRuntime: (Caused|java|com\.facebook|at io)|ReactNativeJS|Fatal signal|Abort message|DEBUG *: +(#0\d|signal)|lowmemorykiller: Kill|chromium: .*FATAL|RNCWebViewClient|cr_ChildProc|Renderer process|webview_service|WebView.*(killed|crash|died)|(died|Killing|crash).*(mizly|webview)|mizly.*(died|crash)/i.test(l)).map(l => l.slice(19, 230)).slice(-30)
   const where = await js(`"page is " + Math.round((Date.now() - performance.timeOrigin) / 1000) + " s old, " + history.length + " back, box " + box.hidden + ", " + $("people").textContent + " | " + location.hash + " | " + ${FOCUS} + " | " + main.innerText.slice(0, 200)`).catch(() => inFront())
   console.log("::error::" + [said(e), ...notes, where, ...crash].join("%0A").replaceAll("\n", "%0A"))
-  binjy.kill(); process.exit(1)
+  mizly.kill(); process.exit(1)
 }

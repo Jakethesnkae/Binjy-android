@@ -1,1 +1,1 @@
-{"platforms": ["android"], "android": {"modules": ["binjy.player.PlayerModule"]}}
+{"platforms": ["android"], "android": {"modules": ["mizly.player.PlayerModule"]}}

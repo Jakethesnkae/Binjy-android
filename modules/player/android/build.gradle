@@ -3,11 +3,11 @@ plugins {
   id 'expo-module-gradle-plugin'
 }
 
-group = 'binjy.player'
+group = 'mizly.player'
 version = '1'
 
 android {
-  namespace 'binjy.player'
+  namespace 'mizly.player'
   defaultConfig {
     versionCode 1
     versionName '1'
@@ -15,7 +15,7 @@ android {
   }
   // Made by ../sound.sh. Without it the app works too, but plays only the sound that the device can decode.
   sourceSets.main { java.srcDir 'ffmpeg/java'; jniLibs.srcDir 'ffmpeg/jniLibs' }
-  if (System.getenv('BINJY_ALONE')) sourceSets.main.jniLibs.srcDir 'server'   // Mizly itself, from ../server.sh
+  if (System.getenv('MIZLY_ALONE')) sourceSets.main.jniLibs.srcDir 'server'   // Mizly itself, from ../server.sh
 }
 
 dependencies {

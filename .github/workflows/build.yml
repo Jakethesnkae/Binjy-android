@@ -6,7 +6,7 @@ on:
 permissions: {contents: read}
 env:
   ANDROID_AVD_HOME: /home/runner/avd  # the tools that make and start emulators don't agree on a place by themselves
-  BINJY: main  # the Mizly branch to test against
+  MIZLY: main  # the Mizly branch to test against
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -52,8 +52,8 @@ jobs:
           cp alone.apk slim.apk && zip -qd slim.apk 'lib/x86*'
           $T/zipalign -P 16 -f 4 slim.apk mizly-test.apk
           $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android mizly-test.apk && $T/apksigner verify mizly-test.apk
-          echo "::notice::Mizly Test: $(stat -c %s mizly-test.apk), $(unzip -l mizly-test.apk | grep -c libbinjy) x Mizly"
-        env: {EXPO_NO_TELEMETRY: 1, BINJY_ALONE: 1}
+          echo "::notice::Mizly Test: $(stat -c %s mizly-test.apk), $(unzip -l mizly-test.apk | grep -c libmizly) x Mizly"
+        env: {EXPO_NO_TELEMETRY: 1, MIZLY_ALONE: 1}
       - uses: actions/upload-artifact@v7
         with: {name: apk, path: "mizly.apk\nmizly-test.apk"}
       - uses: actions/upload-artifact@v7
@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
-        with: {repository: Jakethesnkae/Binjy, ref: "${{env.BINJY}}", path: binjy}
+        with: {repository: Jakethesnkae/Mizly, ref: "${{env.MIZLY}}", path: mizly}
       - uses: actions/setup-node@v7
         with: {node-version: 24}
       - uses: actions/setup-go@v7
@@ -81,7 +81,7 @@ jobs:
       - name: Prepare Mizly and a ${{matrix.kind}}
         run: |
           sudo apt-get update -q > /dev/null && sudo apt-get install -qy ffmpeg > /dev/null
-          (cd binjy && npm ci --prefix auth --omit=dev && npm ci --prefix ui && npm run build --prefix ui && go build -o binjy .)
+          (cd mizly && npm ci --prefix auth --omit=dev && npm ci --prefix ui && npm run build --prefix ui && go build -o mizly .)
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH

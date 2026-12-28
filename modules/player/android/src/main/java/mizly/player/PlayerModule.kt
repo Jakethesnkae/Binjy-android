@@ -1,4 +1,4 @@
-package binjy.player
+package mizly.player
 
 import android.content.Context
 import android.graphics.Color
@@ -42,7 +42,7 @@ import kotlin.concurrent.thread
 /** The only part of the app that isn't TypeScript: it puts ExoPlayer on the screen, does what Mizly's page asks, and tells it what happens. */
 class PlayerModule : Module() {
   override fun definition() = ModuleDefinition {
-    Name("BinjyPlayer")
+    Name("MizlyPlayer")
 
     AsyncFunction("full") { on: Boolean ->
       appContext.currentActivity?.window?.let {

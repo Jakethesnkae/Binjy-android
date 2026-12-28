@@ -30,18 +30,18 @@ const withDark: ConfigPlugin = config => withAndroidColors(withAndroidStyles(con
 }), c => { c.modResults = AndroidConfig.Colors.assignColorValue(c.modResults, {name: "ground", value: "#101012"}); return c })
 
 // Mizly Test has Mizly itself inside it and needs no server. It installs next to the usual app.
-const ALONE = !!process.env.BINJY_ALONE
+const ALONE = !!process.env.MIZLY_ALONE
 
 const config: ExpoConfig = {
   name: ALONE ? "Mizly Test" : "Mizly",
-  slug: "binjy",
-  version: ALONE ? "0.7.2" : version,
-  scheme: ALONE ? "binjytest" : "binjy",   // "Open in the Mizly app" on invite links: binjy:https://address/#/room/…
+  slug: "mizly",
+  version: ALONE ? "0.7.3" : version,
+  scheme: ALONE ? "mizlytest" : "mizly",   // "Open in the Mizly app" on invite links: mizly:https://address/#/room/…
   icon: "assets/icon.png",
   platforms: ["android"],
   android: {
-    package: "io.github.jakethesnkae.binjy" + (ALONE ? ".test" : ""),
-    versionCode: ALONE ? 14 : 13,
+    package: "io.github.jakethesnkae.mizly" + (ALONE ? ".test" : ""),
+    versionCode: ALONE ? 15 : 14,
     allowBackup: false,
     adaptiveIcon: {foregroundImage: "assets/icon-front.png", backgroundColor: "#6b4dff"},
     blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.VIBRATE"],

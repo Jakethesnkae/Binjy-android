@@ -1,4 +1,4 @@
-package binjy.player
+package mizly.player
 
 import android.content.Context
 import android.hardware.display.DisplayManager

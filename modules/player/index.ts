@@ -5,13 +5,13 @@ import type {ViewProps} from "react-native"
 /** ExoPlayer, on the screen behind Mizly's page. What it hears has the same names as in the Windows app, so the page treats both alike. */
 export type FilmPlayer = {load(url: string, start: number, audio: number, sub: number): Promise<void>, stop(): Promise<void>, set(name: string, value: number): Promise<void>}
 type FilmProps = ViewProps & {ref?: Ref<FilmPlayer>, onHeard(e: {nativeEvent: {name: string, data?: unknown}}): void}
-export const Film: ComponentType<FilmProps> = requireNativeView<FilmProps>("BinjyPlayer")
+export const Film: ComponentType<FilmProps> = requireNativeView<FilmProps>("MizlyPlayer")
 
 /** Media servers that answer on the same network. */
-export const near = () => requireNativeModule<{near(): Promise<{type: string, address: string}[]>}>("BinjyPlayer").near()
+export const near = () => requireNativeModule<{near(): Promise<{type: string, address: string}[]>}>("MizlyPlayer").near()
 
 /** Starts the Mizly inside this app if it isn't running, and gives the address that lets the page in. It is "" in the app that opens a Mizly elsewhere. */
-export const door = () => requireNativeModule<{door(): Promise<string>}>("BinjyPlayer").door()
+export const door = () => requireNativeModule<{door(): Promise<string>}>("MizlyPlayer").door()
 
 /** Hides or shows Android's own bars. */
-export const full = (on: boolean) => requireNativeModule<{full(on: boolean): Promise<void>}>("BinjyPlayer").full(on)
+export const full = (on: boolean) => requireNativeModule<{full(on: boolean): Promise<void>}>("MizlyPlayer").full(on)

@@ -6,11 +6,11 @@ import {SafeAreaProvider, SafeAreaView} from "react-native-safe-area-context"
 import {WebView} from "react-native-webview"
 import {door, Film, full, near, type FilmPlayer} from "../modules/player"
 import {version} from "../package.json"
-import {addressOf, findBinjy} from "./address"
+import {addressOf, findMizly} from "./address"
 import {carry, heard as heardLately, home, who} from "./home"
 import {BACK, PAGE} from "./page"
 
-const USUAL = "https://app.metadb.net"   // what the app opens, until someone changes it to a Mizly of their own
+const USUAL = "https://app.mizly.org"   // what the app opens, until someone changes it to a Mizly of their own
 
 /** Shows a Mizly full screen. Apart from asking for its address, everything on screen is Mizly's own page. */
 export default function App() {
@@ -27,10 +27,10 @@ export default function App() {
     if (at?.server === server && !lost) web.current?.injectJavaScript(`location.href = ${JSON.stringify(url)}; true`)
     else { page.current = {url: "", canGoBack: false}; setAt({server, url, turn: (at?.turn ?? 0) + 1}) }
   }
-  /** Opens binjy:https://address/#/room/… and says whether it was one of those. */
+  /** Opens mizly:https://address/#/room/… and says whether it was one of those. */
   const follow = (link: string | null | undefined) => {
     if (alone.current) return false
-    const url = link?.match(/^binjy:(https?:\/\/.*)/i)?.[1], server = addressOf(url)
+    const url = link?.match(/^mizly:(https?:\/\/.*)/i)?.[1], server = addressOf(url)
     if (!url || !server) return false
     if (server === saved) open(server, url)
     // Any web page can make such a link, so nobody lands on a stranger's sign-in page without noticing.
@@ -86,10 +86,10 @@ export default function App() {
     else if (o.do === "stop") film.current?.stop().catch(() => {})
     else if (o.do === "set") film.current?.set(String(o.name), n(o.value)).catch(() => {})
   }
-  const heard = (what: object) => { if (addressOf(page.current.url) === at?.server) web.current?.injectJavaScript(`window.binjyHear?.(${JSON.stringify(what)}); true`) }
+  const heard = (what: object) => { if (addressOf(page.current.url) === at?.server) web.current?.injectJavaScript(`window.mizlyHear?.(${JSON.stringify(what)}); true`) }
   const plex = (url: string) => /^https:\/\/([a-z0-9-]+\.)*plex\.tv$/.test(addressOf(url) ?? "")
   const mayOpen = (url: string) => {
-    if (url.startsWith("binjy:")) { if (addressOf(page.current.url) === at?.server) command(url.slice(6)); return false }
+    if (url.startsWith("mizly:")) { if (addressOf(page.current.url) === at?.server) command(url.slice(6)); return false }
     // Connecting Plex goes through its own site and comes back. That site also loads parts from elsewhere.
     if (addressOf(url) === at?.server || plex(url) || plex(page.current.url)) return true
     if (addressOf(url)) Linking.openURL(url).catch(() => {})   // TVs often have no browser
@@ -104,7 +104,7 @@ export default function App() {
       {/* The page is see-through while a film plays, and the film is behind it. */}
       <Film ref={film} style={StyleSheet.absoluteFill} pointerEvents="none" onHeard={e => heard({name: e.nativeEvent.name, data: e.nativeEvent.data})} />
       <WebView<object> key={at.turn} ref={web} source={{uri: at.url}} style={look.clear} containerStyle={look.clear}
-        applicationNameForUserAgent={`BinjyApp/${version}+exo+home${Platform.isTV ? " TV" : ""}`} originWhitelist={["*"]} setSupportMultipleWindows={false}
+        applicationNameForUserAgent={`MizlyApp/${version}+exo+home${Platform.isTV ? " TV" : ""}`} originWhitelist={["*"]} setSupportMultipleWindows={false}
         allowsFullscreenVideo mediaPlaybackRequiresUserAction={false}   // a room starts everyone's video by itself
         injectedJavaScript={PAGE} onShouldStartLoadWithRequest={r => mayOpen(r.url)}
         onMessage={e => { if (addressOf(e.nativeEvent.url) === at.server || e.nativeEvent.data === "back") command(e.nativeEvent.data) }}
@@ -132,7 +132,7 @@ function Ask({saved, done}: {saved: string, done: (server: string) => void}) {
     if (!address) return setNote("That doesn't look like an address.")
     setBusy(true); setNote("Looking…")
     let sorry = `Something answered at ${address}, but it isn't Mizly.`
-    const found = await findBinjy(address).catch(() => { sorry = `No answer from ${address}. Check the address, and that this device is on the same network.`; return null })
+    const found = await findMizly(address).catch(() => { sorry = `No answer from ${address}. Check the address, and that this device is on the same network.`; return null })
     if (!here.current) return
     setBusy(false)
     if (found) done(found); else setNote(sorry)

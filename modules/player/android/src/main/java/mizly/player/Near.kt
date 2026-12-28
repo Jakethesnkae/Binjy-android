@@ -1,4 +1,4 @@
-package binjy.player
+package mizly.player
 
 import android.content.Context
 import android.net.wifi.WifiManager
@@ -31,7 +31,7 @@ fun near(context: Context): List<Map<String, String>> {
   }
   val lines = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
   val everyone = lines.flatMap { it.interfaceAddresses }.mapNotNull { it.broadcast } + InetAddress.getByName("255.255.255.255")
-  val lock = (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.createMulticastLock("binjy")
+  val lock = (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.createMulticastLock("mizly")
   runCatching { lock?.acquire() }
 
   val jobs = listOf("emby" to "who is EmbyServer?", "jellyfin" to "who is JellyfinServer?").map { (type, words) ->

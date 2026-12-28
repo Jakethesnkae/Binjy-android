@@ -6,5 +6,3 @@ test/pictures/
 *.apk
 *.keystore
 /modules/player/android/server/
-/ios/
-*.ipa

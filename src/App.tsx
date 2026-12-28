@@ -10,7 +10,6 @@ import {addressOf, findMizly} from "./address"
 import {carry, heard as heardLately, home, who} from "./home"
 import {BACK, PAGE} from "./page"
 
-const IOS = Platform.OS === "ios"
 const USUAL = "https://app.mizly.org"   // what the app opens, until someone changes it to a Mizly of their own
 
 /** Shows a Mizly full screen. Apart from asking for its address, everything on screen is Mizly's own page. */
@@ -98,23 +97,22 @@ export default function App() {
   }
 
   const panel = asking || !!lost
-  const again = () => setAt(at => at && {...at, url: alone.current || at.server + "/", turn: at.turn + 1})   // the page's own process died
   useEffect(() => { if (at && !panel) web.current?.requestFocus() }, [at, panel])   // so a remote's keys reach the page
-  return <SafeAreaProvider style={look.ground}><SafeAreaView style={look.fill} edges={wide ? [] : ["top", "right", "bottom", "left"]}><KeyboardAvoidingView style={look.fill} behavior="padding" enabled={!IOS || panel /* Apple's web view makes room for the keyboard itself */}>
-    <StatusBar barStyle="light-content" hidden={IOS && wide} />
+  return <SafeAreaProvider style={look.ground}><SafeAreaView style={look.fill} edges={wide ? [] : ["top", "right", "bottom", "left"]}><KeyboardAvoidingView style={look.fill} behavior="padding">
+    <StatusBar barStyle="light-content" />
     {at && <View style={[look.fill, panel && look.hidden]}>
       {/* The page is see-through while a film plays, and the film is behind it. */}
       <Film ref={film} style={StyleSheet.absoluteFill} pointerEvents="none" onHeard={e => heard({name: e.nativeEvent.name, data: e.nativeEvent.data})} />
       <WebView<object> key={at.turn} ref={web} source={{uri: at.url}} style={look.clear} containerStyle={look.clear}
-        applicationNameForUserAgent={`MizlyApp/${version}+exo+home${IOS ? " iOS" : Platform.isTV ? " TV" : ""}`} originWhitelist={["*"]} setSupportMultipleWindows={false}
-        allowsFullscreenVideo allowsInlineMediaPlayback allowsBackForwardNavigationGestures={!wide} mediaPlaybackRequiresUserAction={false}   // a room starts everyone's video by itself
+        applicationNameForUserAgent={`MizlyApp/${version}+exo+home${Platform.isTV ? " TV" : ""}`} originWhitelist={["*"]} setSupportMultipleWindows={false}
+        allowsFullscreenVideo mediaPlaybackRequiresUserAction={false}   // a room starts everyone's video by itself
         injectedJavaScript={PAGE} onShouldStartLoadWithRequest={r => mayOpen(r.url)}
         onMessage={e => { if (addressOf(e.nativeEvent.url) === at.server || e.nativeEvent.data === "back") command(e.nativeEvent.data) }}
         onNavigationStateChange={n => { page.current = {url: n.url, canGoBack: n.canGoBack} }}
         // Once per start, and before the page has anything on it: Android then picks the first link, and that would take the remote away from where it was.
         onLoadStart={() => { film.current?.stop().catch(() => {}); if (!panel && focused.current !== at.turn) { focused.current = at.turn; web.current?.requestFocus() } }}
-        onError={e => alone.current ? void setTimeout(() => { alone.current = ""; enter().catch(() => {}) }, 1000) : setLost(e.nativeEvent.description.startsWith("SSL") || IOS && e.nativeEvent.code <= -1200 && e.nativeEvent.code >= -1206 ? "This device doesn't trust its security certificate." : "Check that it's running and that this device is connected.")}
-        onRenderProcessGone={again} onContentProcessDidTerminate={again} renderError={() => <View style={look.ground} />}
+        onError={e => alone.current ? void setTimeout(() => { alone.current = ""; enter().catch(() => {}) }, 1000) : setLost(e.nativeEvent.description.startsWith("SSL") ? "This device doesn't trust its security certificate." : "Check that it's running and that this device is connected.")}
+        onRenderProcessGone={() => setAt({...at, url: alone.current || at.server + "/", turn: at.turn + 1})} renderError={() => <View style={look.ground} />}
         webviewDebuggingEnabled />{/* lets the test look inside the page; on a real device it takes a cable and permission */}
     </View>}
     {panel && (lost && !at ? <Panel title="Mizly couldn't start" text={lost}><Choice text="Try again" main onPress={() => { enter().catch(e => setLost(String(e))) }} /></Panel> : lost && !asking ? <Panel title={`Can't reach ${at!.server}`} text={lost}>

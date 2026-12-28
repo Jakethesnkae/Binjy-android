@@ -1,6 +1,6 @@
 name: Build
 on:
-  push: {branches: [main], paths-ignore: ["**.md", "modules/player/apple/**", "test/ios.ts", ".github/workflows/ios.yml"]}
+  push: {branches: [main]}
   pull_request:
   workflow_dispatch:
 permissions: {contents: read}

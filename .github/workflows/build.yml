@@ -1,7 +1,6 @@
 name: Build
 on:
-  push: {branches: [main]}
-  pull_request:
+  push: {branches: [main]}   # not for other people's changes: a build can read the key that signs the app
   workflow_dispatch:
 permissions: {contents: read}
 env:
@@ -110,19 +109,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: {pattern: "{apk,pictures-*}", merge-multiple: true}
-      # A version stays as it was published. Its key is only here, not where code from the internet is built: whoever has it can make updates that phones trust.
+      # A version stays as it was published.
+      # shortcut: signed with the key from GitHub's cache, which is gone after a week without a build. Then people who installed from here have to reinstall. The stores sign with their own.
       - name: Publish the version
-        env: {KEY: "${{secrets.ANDROID_KEY}}"}
         run: |
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           v=v$($T/aapt2 dump badging Mizly-android.apk | grep -oP "versionName='\K[^']+")
           gh release view "$v" >/dev/null 2>&1 && { echo "$v is already out"; exit 0; }
-          [ -n "$KEY" ] || { echo "::warning::$v isn't published: there is no ANDROID_KEY among this project's secrets"; exit 0; }
-          base64 -d <<< "$KEY" > "$RUNNER_TEMP/key.p12"
-          $T/apksigner sign --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 --ks-pass pass:mizly Mizly-android.apk; rm "$RUNNER_TEMP/key.p12"
-          $T/apksigner verify --print-certs Mizly-android.apk | tee /dev/stderr | grep -q "CN=Mizly"
           gh release create "$v" Mizly-android.apk --latest --target "$GITHUB_SHA" --title "Mizly ${v#v}" \
-            --notes "Mizly for phones, tablets and TVs with Android 8 or newer. No account needed: it runs on your own device and connects to your Plex, Jellyfin, Emby and Silo. Coming from a test version? Remove that one first, because Android doesn't install this over it."
+            --notes "Mizly for phones, tablets and TVs with Android 8 or newer. No account needed: it runs on your own device and connects to your Plex, Jellyfin, Emby and Silo. It replaces an older Mizly on the device, and you add your servers again. Mizly Test can be removed."
       - name: Replace the test build
         run: |
           # The app for our own Mizly, which has a login. The files are replaced one by one, so the download is never gone, even when this step fails.

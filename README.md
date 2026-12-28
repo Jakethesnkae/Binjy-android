@@ -6,7 +6,7 @@ inside the app, and your servers and settings stay on your device.
 ## Install
 
 Download [Mizly-android.apk](https://github.com/Mizlytv/Mizly-android/releases/latest/download/Mizly-android.apk) and open it. Android asks once whether your
-browser may install apps. It needs Android 8 or newer. Remove an older test version first, because Android doesn't install this one over it.
+browser may install apps. It needs Android 8 or newer.
 
 On a TV, send the file over with an app such as *Send files to TV*, or run `adb install Mizly-android.apk` from a computer.
 
@@ -46,7 +46,7 @@ npx expo run:android --variant release
 - `src/address.ts`: which addresses are accepted, and whether Mizly answers there
 
 GitHub builds every change to `main` and uses the app on an emulated phone and TV (`test/run.ts`), against a real Mizly and a made-up Jellyfin.
-If all of that works, a new version number in `package.json` becomes a release. It is signed with the key in the secret `ANDROID_KEY`.
+If all of that works, a new version number in `package.json` becomes a release.
 
 The app includes parts of [FFmpeg](https://ffmpeg.org) 6.1.7 under the LGPL 2.1, and Google's Media3 under the Apache License 2.0. `modules/player/sound.sh` gets and builds both sources.
 

@@ -38,7 +38,7 @@ const config: ExpoConfig = {
   platforms: ["android"],
   android: {
     package: "io.github.jakethesnkae.mizly",
-    versionCode: 16,
+    versionCode: 17,
     allowBackup: false,
     adaptiveIcon: {foregroundImage: "assets/icon-front.png", backgroundColor: "#6b4dff"},
     blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.VIBRATE"],

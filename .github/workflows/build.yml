@@ -53,6 +53,15 @@ jobs:
           $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android Mizly-android.apk && $T/apksigner verify Mizly-android.apk
           echo "::notice::With Mizly inside: $(stat -c %s Mizly-android.apk), $(unzip -l Mizly-android.apk | grep -c libmizly) x Mizly"
         env: {EXPO_NO_TELEMETRY: 1, MIZLY_ALONE: 1}
+      # What people install is signed with the key that stays, the secret ANDROID_KEY: a private key and its certificate, one after the other.
+      - name: Sign it for good
+        run: |
+          [ -n "$ANDROID_KEY" ] || { echo "::warning::There is no ANDROID_KEY, so this has the temporary signature"; exit 0; }
+          umask 077; trap 'rm -f key.pem key.der cert.pem' EXIT; tr -d '\r' <<< "$ANDROID_KEY" > key.pem
+          openssl pkcs8 -topk8 -nocrypt -in key.pem -outform DER -out key.der && openssl x509 -in key.pem -out cert.pem || { echo "::error::ANDROID_KEY needs both parts: the private key and the certificate"; exit 1; }
+          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $T/apksigner sign --key key.der --cert cert.pem Mizly-android.apk && $T/apksigner verify --print-certs Mizly-android.apk | sed -n 's/.*SHA-256/::notice::Signed for good. SHA-256/p' | head -1
+        env: {ANDROID_KEY: "${{secrets.ANDROID_KEY}}"}
       - uses: actions/upload-artifact@v7
         with: {name: apk, path: "mizly.apk\nMizly-android.apk"}
       - uses: actions/upload-artifact@v7

@@ -119,14 +119,13 @@ jobs:
       - uses: actions/download-artifact@v8
         with: {pattern: "{apk,pictures-*}", merge-multiple: true}
       # A version stays as it was published.
-      # shortcut: signed with the key from GitHub's cache, which is gone after a week without a build. Then people who installed from here have to reinstall. The stores sign with their own.
       - name: Publish the version
         run: |
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           v=v$($T/aapt2 dump badging Mizly-android.apk | grep -oP "versionName='\K[^']+")
           gh release view "$v" >/dev/null 2>&1 && { echo "$v is already out"; exit 0; }
           gh release create "$v" Mizly-android.apk --latest --target "$GITHUB_SHA" --title "Mizly ${v#v}" \
-            --notes "Mizly for phones, tablets and TVs with Android 8 or newer. No account needed: it runs on your own device and connects to your Plex, Jellyfin, Emby and Silo. It replaces an older Mizly on the device, and you add your servers again. Mizly Test can be removed."
+            --notes "Mizly for phones, tablets and TVs with Android 8 or newer. No account needed: it runs on your own device and connects to your Plex, Jellyfin, Emby and Silo. If you installed Mizly 0.7.5 or older from here, remove it first and add your servers once more: from 0.7.6 on the app has a signature that stays, so later versions install over this one. Mizly from the Amazon Appstore is not affected."
       - name: Replace the test build
         run: |
           # The app for our own Mizly, which has a login. The files are replaced one by one, so the download is never gone, even when this step fails.

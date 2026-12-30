@@ -6,7 +6,7 @@ import {SafeAreaProvider, SafeAreaView} from "react-native-safe-area-context"
 import {WebView} from "react-native-webview"
 import {door, Film, full, near, type FilmPlayer} from "../modules/player"
 import {version} from "../package.json"
-import {addressOf, findMizly} from "./address"
+import {addressOf, findMizly, roomIn} from "./address"
 import {carry, heard as heardLately, home, who} from "./home"
 import {BACK, PAGE} from "./page"
 
@@ -21,14 +21,18 @@ export default function App() {
   const [wide, setWide] = useState(false)   // the player fills the screen, bars and all
   const alone = useRef("")   // the address of the Mizly inside this app, if there is one
   const web = useRef<WebView<object>>(null), film = useRef<FilmPlayer>(null), page = useRef({url: "", canGoBack: false}), focused = useRef(0)
+  const room = useRef(""), there = useRef(false)   // a room somebody was invited to, and whether the page is there to show it
 
   const open = (server: string, url = server + "/") => {
     setAsking(false); setLost("")
     if (at?.server === server && !lost) web.current?.injectJavaScript(`location.href = ${JSON.stringify(url)}; true`)
     else { page.current = {url: "", canGoBack: false}; setAt({server, url, turn: (at?.turn ?? 0) + 1}) }
   }
+  /** Goes to the room once the page is there. It asks for a name first, so nobody joins by just opening a link. */
+  const join = () => { if (room.current && there.current) { web.current?.injectJavaScript(`location.hash = "#/party/${room.current}"; true`); room.current = "" } }
   /** Opens mizly:https://address/#/room/… and says whether it was one of those. */
   const follow = (link: string | null | undefined) => {
+    if (roomIn(link)) { room.current = roomIn(link); join(); return false }
     if (alone.current) return false
     const url = link?.match(/^mizly:(https?:\/\/.*)/i)?.[1], server = addressOf(url)
     if (!url || !server) return false
@@ -38,6 +42,7 @@ export default function App() {
     return server === saved
   }
   useEffect(() => { void heardLately() }, [])
+  useEffect(() => { void Linking.getInitialURL().catch(() => null).then(link => { if (roomIn(link)) follow(link) }) }, [])   // with Mizly inside the app, the other place that asks isn't reached
   /** Opens the Mizly inside this app. It gets another address when Android stopped it in the background. */
   const enter = () => door().then(to => {
     if (to && to !== alone.current) { const server = addressOf(to)!; alone.current = to; page.current = {url: "", canGoBack: false}; setLost(""); setAt(at => ({server, url: to, turn: (at?.turn ?? 0) + 1})) }
@@ -110,7 +115,8 @@ export default function App() {
         onMessage={e => { if (addressOf(e.nativeEvent.url) === at.server || e.nativeEvent.data === "back") command(e.nativeEvent.data) }}
         onNavigationStateChange={n => { page.current = {url: n.url, canGoBack: n.canGoBack} }}
         // Once per start, and before the page has anything on it: Android then picks the first link, and that would take the remote away from where it was.
-        onLoadStart={() => { film.current?.stop().catch(() => {}); if (!panel && focused.current !== at.turn) { focused.current = at.turn; web.current?.requestFocus() } }}
+        onLoad={e => { there.current = addressOf(e.nativeEvent.url) === at.server; join() }}
+        onLoadStart={() => { there.current = false; film.current?.stop().catch(() => {}); if (!panel && focused.current !== at.turn) { focused.current = at.turn; web.current?.requestFocus() } }}
         onError={e => alone.current ? void setTimeout(() => { alone.current = ""; enter().catch(() => {}) }, 1000) : setLost(e.nativeEvent.description.startsWith("SSL") ? "This device doesn't trust its security certificate." : "Check that it's running and that this device is connected.")}
         onRenderProcessGone={() => setAt({...at, url: alone.current || at.server + "/", turn: at.turn + 1})} renderError={() => <View style={look.ground} />}
         webviewDebuggingEnabled />{/* lets the test look inside the page; on a real device it takes a cable and permission */}

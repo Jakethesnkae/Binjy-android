@@ -124,6 +124,10 @@ try {
     adb("shell", "am", "force-stop", APP); await sleep(3)
     if (adb("shell", "ps -A | grep -c libmizly || true").trim() !== "0") throw Error("it outlived the app")
     start(); await page("everything remembered", `document.querySelectorAll(".card").length > 5`, 60); shot("again")
+    // A friend's link, while the app runs and when it starts the app
+    const invited = (code: string) => page("a link to a room", `document.querySelector("form.gate input")?.value === "${code}"`, 60)
+    link("mizly:join/39A-7M3"); await invited("39A7M3"); shot("invited")
+    adb("shell", "am", "force-stop", APP); await sleep(3); link("mizly:join/K7M-Q2X"); await invited("K7MQ2X")
     console.log("::notice::" + notes.join("%0A")); process.exit()
   }
 

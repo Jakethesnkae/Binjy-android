@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import {test} from "node:test"
-import {addressOf} from "./address.ts"
+import {addressOf, roomIn} from "./address.ts"
 
 test("addresses", () => {
   const cases: [string | null, string | null][] = [
@@ -11,4 +11,9 @@ test("addresses", () => {
     ["https://good.com@evil.com", null], ["https://good.com\\.evil.com", null], [null, null],
   ]
   for (const [text, want] of cases) assert.equal(addressOf(text), want, String(text))
+})
+
+test("links to a room", () => {
+  const cases: [string | null, string][] = [["mizly:join/39A-7M3", "39A7M3"], ["mizly://join/k7mq2x/", "K7MQ2X"], ["mizly:join/39A-7M3\"; alert(1)", ""], ["mizly:join/39A", ""], ["https://mizly.org/join#39A-7M3", ""], ["mizly:https://a.b/#/room/X", ""], [null, ""]]
+  for (const [link, want] of cases) assert.equal(roomIn(link), want, String(link))
 })

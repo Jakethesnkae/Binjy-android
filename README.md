@@ -15,6 +15,7 @@ On a TV, send the file over with an app such as *Send files to TV*, or run `adb 
 - **TV:** arrows move around, OK opens, plays and pauses, left and right skip 10 seconds, and Back closes.
 - **Phone:** full-screen video turns sideways, Back closes what's open, and invite links go out through Android's share sheet.
 - **Adding a server:** Emby, Jellyfin and Silo on the same network show up by themselves, if your Mizly can reach them too.
+- **Watch together links:** `mizly.org/join#39A-7M3` opens the app right in the room.
 - **Invite links:** the room page has *Open in the Mizly app*. A link to a Mizly other than yours asks first.
 - **Settings, Change Mizly:** switches to another address.
 

@@ -50,10 +50,11 @@ If all of that works, a new version number in `package.json` becomes a release.
 
 The app includes parts of [FFmpeg](https://ffmpeg.org) 6.1.7 under the LGPL 2.1, and Google's Media3 under the Apache License 2.0. `modules/player/sound.sh` gets and builds both sources.
 
-## The two kinds
+## The three kinds
 
 - **Mizly-android.apk**, under [the newest release](https://github.com/Mizlytv/Mizly-android/releases/latest), has Mizly inside it. It runs as a program of its own on the device
   (`modules/player/server.sh` fetches it, `Server.kt` starts it), only for this app. Building with `MIZLY_ALONE=1` makes it.
+- **Mizly-google-play.aab**, next to it, is the same app for Google Play, where it's called `org.mizly.app`. `MIZLY_PLAY=1` makes it. A device can have both, because to Android they are two apps.
 - **mizly.apk**, under [the test build](https://github.com/Mizlytv/Mizly-android/releases/tag/test), opens a Mizly on a server instead, such as one you run yourself. That one has accounts, invite links
   and watching together. *Change Mizly* in its settings switches to another address.
 

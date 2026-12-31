@@ -3,7 +3,6 @@ package mizly.player
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.media.audiofx.DynamicsProcessing
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -162,28 +161,9 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
   }
 
   // ---------- night mode: loud scenes quieter, quiet ones louder
-  private var night = false
-  private var squeeze: DynamicsProcessing? = null
+  private val calm = Calm()
   private var channels = 0   // of the sound that comes out here. 0 is sound that goes to a receiver untouched, which nothing here can change
-
-  private fun calm() {
-    squeeze?.release(); squeeze = null
-    val own = film ?: return
-    if (!night || channels == 0 || Build.VERSION.SDK_INT < 28) return
-    // Android mixes some sound before this, such as one channel to two, and only takes the number of channels that comes out of that.
-    var why: Throwable? = null
-    squeeze = listOf(channels, 2, 6, 8, 1).distinct().firstNotNullOfOrNull { many ->
-      runCatching {
-        DynamicsProcessing(0, own.audioSessionId, DynamicsProcessing.Config.Builder(DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, many, false, 0, true, 1, false, 0, true).build()).apply {
-          setMbcBandAllChannelsTo(0, DynamicsProcessing.MbcBand(true, 20000f, 5f, 250f, 6f, -36f, 6f, -90f, 1f, 0f, 12f))
-          setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -1f, 0f))
-          enabled = true
-        }
-      }.onFailure { why = it }.getOrNull()
-    }
-    if (squeeze == null) Log.i("mizly", "no night mode on this device: $why")
-    tell("night", squeeze != null)
-  }
+  private fun night() = tell("night", calm.on && channels > 0)
 
   private fun tell(name: String, data: Any? = null) = onHeard(mapOf("name" to name, "data" to data))
   private fun fail(why: String) { stop(); tell("failed", why) }
@@ -193,7 +173,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     screen.player = null
     screen.visibility = View.GONE
     screen.keepScreenOn = false
-    squeeze?.release(); squeeze = null; channels = 0
+    channels = 0
     film?.release()
     film = null
     float()
@@ -204,7 +184,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     stop()
     opened = false; skipping = false
     // Sound that neither the device nor the receiver behind it can take is decoded by FFmpeg, if sound.sh has built it.
-    val own = ExoPlayer.Builder(context, Renderers(context).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+    val own = ExoPlayer.Builder(context, Renderers(context, calm).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
       .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultHttpDataSource.Factory().setUserAgent("Mizly").setAllowCrossProtocolRedirects(true), Discs(context)))
       // ExoPlayer's own limit is more than all the memory that an app gets on a small TV stick.
       .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes((Runtime.getRuntime().maxMemory() / 3).coerceAtMost(200_000_000).toInt()).build())
@@ -216,7 +196,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     own.addListener(Heard(own, audio, sub))
     own.addAnalyticsListener(object : AnalyticsListener {
       override fun onAudioTrackInitialized(at: AnalyticsListener.EventTime, sound: AudioSink.AudioTrackConfig) {
-        channels = if (Util.isEncodingLinearPcm(sound.encoding)) Integer.bitCount(sound.channelConfig) else 0; calm()
+        channels = if (Util.isEncodingLinearPcm(sound.encoding)) Integer.bitCount(sound.channelConfig) else 0; night()
         tell("audio-out-params", mapOf("format" to if (Util.isEncodingLinearPcm(sound.encoding)) "pcm" else "spdif", "channel-count" to Integer.bitCount(sound.channelConfig)))
       }
       // The rest is only for the page's playback stats.
@@ -245,7 +225,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
       "glimpse" -> glimpse()
       "sub-size" -> { size = value.toFloat().coerceIn(50f, 300f); dress() }
       "sub-color" -> { color = value.toInt() and 0xffffff; dress() }
-      "night" -> if (night != (value != 0.0)) { night = value != 0.0; calm() }
+      "night" -> { calm.on = value != 0.0; night() }
     }
     film?.volume = if (muted) 0f else volume
   }

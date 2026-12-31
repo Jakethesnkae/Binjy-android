@@ -9,6 +9,8 @@ import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.FormatHolder
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
@@ -27,9 +29,12 @@ object Dolby {
   @JvmStatic external fun rewrite(picture: ByteBuffer, length: Int): Int
 }
 
-/** ExoPlayer's own, except that each picture of a disc goes through Dolby first, just before the decoder gets it. */
+/** ExoPlayer's own, except that sound goes through Calm, and each picture of a disc through Dolby first, just before the decoder gets it. */
 @OptIn(UnstableApi::class)
-class Renderers(context: Context) : DefaultRenderersFactory(context) {
+class Renderers(context: Context, private val calm: Calm) : DefaultRenderersFactory(context) {
+  override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
+    DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput).setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams).setAudioProcessors(arrayOf(calm)).build()
+
   override fun buildVideoRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean, eventHandler: Handler,
     eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>) {
     if (!Dolby.here) return super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)

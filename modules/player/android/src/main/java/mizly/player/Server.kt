@@ -20,7 +20,13 @@ object Server {
     val says = one.inputStream.bufferedReader()
     door = says.readLine()?.takeIf { it.startsWith("mizly http://127.0.0.1:") }?.substring(6) ?: throw IllegalStateException("Mizly didn't start")
     val app = context.applicationContext
-    thread { runCatching { says.forEachLine { line -> line.removePrefix("downloads ").takeIf { it != line }?.toIntOrNull()?.let { Downloads.left(app, it) } } }; Downloads.left(app, 0) }
+    thread {
+      runCatching { says.forEachLine { line -> when {
+        line.startsWith("downloads ") -> line.substring(10).toIntOrNull()?.let { Downloads.busy(app, left = it) }
+        line.startsWith("casting ") -> Downloads.busy(app, tvs = line.substring(8))
+      } } }
+      Downloads.busy(app, 0, "")
+    }
     program = one
     return door
   }

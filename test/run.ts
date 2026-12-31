@@ -294,7 +294,7 @@ try {
     try {
       await sleep(1); note("heard on the network", await js(`OWN.near().then(n => JSON.stringify(n))`))
       await js(`location.hash = "#/connect"`); await page("the server it heard", `main.innerText.includes("Attic")`, 15); shot("near")
-      await js(`[...document.querySelectorAll("main .group button")].find(b => b.innerText.includes("Attic")).click()`); await page("its address filled in", `document.querySelector(".form input").value === "http://127.0.0.1:9002"`)
+      await js(`[...document.querySelectorAll("main .group button")].find(b => b.innerText.includes("Attic")).click()`); await page("its sign-in page", `!!main.querySelector(".meet h2")`); shot("met")
       await js(`location.hash = "#/"`); await page("home", `document.querySelectorAll(".card").length > 5`)
     } finally { says.kill() }
   })

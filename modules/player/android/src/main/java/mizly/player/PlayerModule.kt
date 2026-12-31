@@ -167,7 +167,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     stop()
     opened = false; skipping = false
     // Sound that neither the device nor the receiver behind it can take is decoded by FFmpeg, if sound.sh has built it.
-    val own = ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+    val own = ExoPlayer.Builder(context, Renderers(context).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
       .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultHttpDataSource.Factory().setUserAgent("Mizly").setAllowCrossProtocolRedirects(true), Discs(context)))
       // ExoPlayer's own limit is more than all the memory that an app gets on a small TV stick.
       .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes((Runtime.getRuntime().maxMemory() / 3).coerceAtMost(200_000_000).toInt()).build())

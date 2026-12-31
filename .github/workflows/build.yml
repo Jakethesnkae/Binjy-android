@@ -24,6 +24,12 @@ jobs:
       - name: Build the sound decoder
         if: steps.sound.outputs.cache-hit != 'true'
         run: bash modules/player/sound.sh > sound.txt 2>&1 || { tail -40 sound.txt; tail -9 sound.txt | sed 's/^/::error::/'; exit 1; }
+      - uses: actions/cache@v6
+        id: dolby
+        with: {path: modules/player/android/dolby, key: "dolby-${{hashFiles('modules/player/dolby.sh', 'modules/player/dolby/**')}}"}
+      - name: Build the part for Dolby Vision from discs
+        if: steps.dolby.outputs.cache-hit != 'true'
+        run: (cd modules/player/dolby && cargo test --locked) > dolby.txt 2>&1 && bash modules/player/dolby.sh >> dolby.txt 2>&1 || { tail -40 dolby.txt; tail -9 dolby.txt | sed 's/^/::error::/'; exit 1; }
       - name: Check and build
         run: |
           npm ci && npm run check && npm test

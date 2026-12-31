@@ -3,11 +3,13 @@ package mizly.player
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.audiofx.DynamicsProcessing
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Base64
+import android.util.Log
 import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
@@ -37,6 +39,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.R
 import com.facebook.react.ReactApplication
@@ -100,9 +103,6 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
     visibility = View.GONE
     setBackgroundColor(Color.BLACK)
-    // White with a black edge, like everywhere else in Mizly, unless someone chose a look for captions in Android's own settings.
-    if (context.getSystemService(CaptioningManager::class.java)?.isEnabled != true)
-      subtitleView?.setStyle(CaptionStyleCompat(Color.WHITE, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, null))
   }
   private var film: ExoPlayer? = null
   private var paused = true
@@ -147,7 +147,38 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
 
   companion object { var shown: FilmView? = null }
 
-  init { addView(screen, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
+  init { addView(screen, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); dress() }
+
+  // ---------- how subtitles look
+  private var size = 100f
+  private var color = 0xffffff
+
+  /** White with a black edge, like everywhere else in Mizly. A look for captions from Android's own settings counts until someone chooses one in Mizly. */
+  private fun dress() {
+    val words = screen.subtitleView ?: return
+    if (size == 100f && color == 0xffffff && context.getSystemService(CaptioningManager::class.java)?.isEnabled == true) { words.setUserDefaultStyle(); words.setUserDefaultTextSize(); return }
+    words.setStyle(CaptionStyleCompat(Color.BLACK or color, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, null))
+    words.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * size / 100)
+  }
+
+  // ---------- night mode: loud scenes quieter, quiet ones louder
+  private var night = false
+  private var squeeze: DynamicsProcessing? = null
+  private var channels = 0   // of the sound that comes out here. 0 is sound that goes to a receiver untouched, which nothing here can change
+
+  private fun calm() {
+    squeeze?.release(); squeeze = null
+    val own = film ?: return
+    if (!night || channels == 0 || Build.VERSION.SDK_INT < 28) return
+    squeeze = runCatching {
+      DynamicsProcessing(0, own.audioSessionId, DynamicsProcessing.Config.Builder(DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, channels, false, 0, true, 1, false, 0, true).build()).apply {
+        setMbcBandAllChannelsTo(0, DynamicsProcessing.MbcBand(true, 20000f, 5f, 250f, 6f, -36f, 6f, -90f, 1f, 0f, 12f))
+        setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -1f, 0f))
+        enabled = true
+      }
+    }.onFailure { Log.i("mizly", "no night mode on this device: $it") }.getOrNull()
+    tell("night", squeeze != null)
+  }
 
   private fun tell(name: String, data: Any? = null) = onHeard(mapOf("name" to name, "data" to data))
   private fun fail(why: String) { stop(); tell("failed", why) }
@@ -157,6 +188,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     screen.player = null
     screen.visibility = View.GONE
     screen.keepScreenOn = false
+    squeeze?.release(); squeeze = null; channels = 0
     film?.release()
     film = null
     float()
@@ -178,8 +210,10 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     own.trackSelectionParameters = own.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
     own.addListener(Heard(own, audio, sub))
     own.addAnalyticsListener(object : AnalyticsListener {
-      override fun onAudioTrackInitialized(at: AnalyticsListener.EventTime, sound: AudioSink.AudioTrackConfig) =
+      override fun onAudioTrackInitialized(at: AnalyticsListener.EventTime, sound: AudioSink.AudioTrackConfig) {
+        channels = if (Util.isEncodingLinearPcm(sound.encoding)) Integer.bitCount(sound.channelConfig) else 0; calm()
         tell("audio-out-params", mapOf("format" to if (Util.isEncodingLinearPcm(sound.encoding)) "pcm" else "spdif", "channel-count" to Integer.bitCount(sound.channelConfig)))
+      }
       // The rest is only for the page's playback stats.
       override fun onVideoDecoderInitialized(at: AnalyticsListener.EventTime, name: String, since: Long, took: Long) = tell("hwdec-current", name)
       override fun onAudioDecoderInitialized(at: AnalyticsListener.EventTime, name: String, since: Long, took: Long) = tell("audio-decoder", name)
@@ -204,6 +238,9 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
       "time" -> film?.let { skipping = true; it.seekTo((value * 1000).toLong()) }
       "zoom" -> zoom(value.toFloat().coerceIn(1f, 4f))
       "glimpse" -> glimpse()
+      "sub-size" -> { size = value.toFloat().coerceIn(50f, 300f); dress() }
+      "sub-color" -> { color = value.toInt() and 0xffffff; dress() }
+      "night" -> if (night != (value != 0.0)) { night = value != 0.0; calm() }
     }
     film?.volume = if (muted) 0f else volume
   }

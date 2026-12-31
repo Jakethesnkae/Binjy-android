@@ -124,6 +124,12 @@ try {
     await js(`getItem(home.rows[0].items[0].server, "f3").then(i => openPlayer("Green", {server: i.server, id: "f3"}, 0, i))`)
     await page("a film with ExoPlayer", `own && video.currentTime > 2 && !video.paused`, 60); await sleep(1); shot("film")
     note("how", await js(`$("how").textContent`)); await js("closePlayer()")
+    if (await js("typeof setWords === 'function'")) {   // how subtitles look, and night mode
+      await js(`getItem(home.rows[0].items[0].server, "f3").then(i => openPlayer("Green", {server: i.server, id: "f3", sub: i.subs[0].id}, 0, i))`); await page("its subtitles", "own && video.currentTime > 2", 60)
+      await js(`box.classList.add("quiet")`); await sleep(1); const dots = () => run("sh", "-c", "adb exec-out screencap -p | ffmpeg -v error -f image2pipe -c:v png -i - -vf scale=640:-1,format=gray -f rawvideo -").filter(v => v > 225).length, before = dots()
+      await js(`setWords("wordSize", 200)`); await sleep(1.5); const after = dots(); shot("words"); note("subtitle, normal and huge", `${before} and ${after} white dots`); if (after < before * 2) throw Error("subtitles didn't get bigger")
+      await js(`setWords("wordSize", 100); setNight(true)`); await sleep(2); note("night mode", await js(`JSON.stringify([aboutOwn().find(([n]) => n === "Audio")[1].find(([n]) => n === "Night mode"), video.paused])`)); await js("setNight(false); closePlayer()")
+    }
     // A download goes on while another app is open, and plays without the server
     await js(`api("/api/downloads", {server: home.rows[0].items[0].server, id: "f3", kbps: 0})`)
     const service = () => adb("shell", "dumpsys", "activity", "services", APP).includes("mizly.player.Downloads")

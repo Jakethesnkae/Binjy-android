@@ -5,6 +5,7 @@ import {createServer} from "node:http"
 import {mkdirSync, mkdtempSync, readFileSync} from "node:fs"
 import {writeFile} from "node:fs/promises"
 import {tmpdir} from "node:os"
+import {chromecast} from "./chromecast.ts"
 
 const tv = process.argv[2] === "tv", ALONE = process.argv[3] === "alone", APP = "io.github.jakethesnkae.mizly", HOST = "10.0.2.2:8000"
 const work = mkdtempSync(tmpdir() + "/media-"), pictures = new URL("pictures/", import.meta.url).pathname, notes: string[] = []
@@ -132,6 +133,19 @@ try {
     await js(`getItem(home.rows[0].items[0].server, "f3").then(i => openPlayer("Green", {server: i.server, id: "f3", audio: i.audio[0].id, sub: i.subs[0].id}, 0, i))`)
     await page("a download with ExoPlayer, without its server", `own && video.currentTime > 2 && !video.paused && $("how").textContent.includes("on this device")`, 60); shot("download"); await js("closePlayer()"); gone = false
     note("downloads", "go on in the background, and play without their server")
+    if (!tv && await js("mayCast")) {   // a film on a TV goes on while another app is open, and so does Mizly with it
+      const box = chromecast(8019)
+      await js(`api("/api/cast/found", {found: [{id: "abc123", name: "Living Room TV", model: "Chromecast Ultra", address: "10.0.2.2:8019"}]}).then(() => heedCasts())`)
+      await js(`getItem(home.rows[0].items[0].server, "f3").then(i => openPlayer("Green", {server: i.server, id: "f3"}, 0, i))`)
+      await page("a film to send over", "video.currentTime > 2", 60); await js(`$("devices").click()`); await sleep(1); shot("tvs")
+      await js(`[...document.querySelectorAll("dialog.pop button")].find(b => b.textContent.includes("Living Room TV")).click()`)
+      await page("the film on the TV", `box.hidden && casts[0]?.state?.at > 1`, 40); await sleep(1); shot("on-tv")
+      if (!box.film.includes("/stream")) throw Error("the TV got " + box.film)
+      await press("home"); await sleep(3); const asked = box.asked; await sleep(8)
+      if (!service() || box.asked - asked < 5) throw Error(`in the background Mizly forgot the TV: ${box.asked - asked} questions, service ${service()}`)
+      start(); await sleep(2); await js(`document.querySelector(".remote .acts button:last-child").click()`)
+      await until("the end of it", () => !service() && !box.on, 20); note("a TV", `went on in the background, ${box.asked} questions`); box.close()
+    }
     // Names on the internet, which programs on Android can only look up through the system
     note("names", await js(`api("/api/connect", {type: "jellyfin", address: "https://github.com", username: "a", password: "b"}).catch(e => e.message)`))
     // Android may stop the program behind the app's back

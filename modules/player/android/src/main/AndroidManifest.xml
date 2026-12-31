@@ -2,11 +2,13 @@
   <!-- To hear media servers on the same Wi-Fi -->
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-  <!-- To go on downloading while another app is open. The notification says so -->
+  <!-- To go on downloading, and to go on with a film on a TV, while another app is open. The notification says so -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <application>
-    <service android:name=".Downloads" android:exported="false" android:foregroundServiceType="dataSync" tools:targetApi="29" />
+    <service android:name=".Downloads" android:exported="false" android:foregroundServiceType="dataSync|connectedDevice" tools:targetApi="29" />
   </application>
 </manifest>

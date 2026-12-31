@@ -23,6 +23,7 @@ class Calm : BaseAudioProcessor() {
   override fun onConfigure(inputAudioFormat: AudioFormat) = if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) inputAudioFormat else AudioFormat.NOT_SET
 
   override fun queueInput(inputBuffer: ByteBuffer) {
+    if (!inputBuffer.hasRemaining()) return   // ExoPlayer asks with nothing too, and then in and out are the same empty buffer
     val out = replaceOutputBuffer(inputBuffer.remaining()); val many = inputAudioFormat.channelCount
     if (!on && gain == 1.0) out.put(inputBuffer) else {
       val sound = ShortArray(inputBuffer.remaining() / 2); inputBuffer.asShortBuffer().get(sound); inputBuffer.position(inputBuffer.limit())

@@ -2,8 +2,10 @@ package mizly.player
 
 import android.content.Context
 import android.graphics.Color
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.CaptioningManager
@@ -43,6 +45,9 @@ import kotlin.concurrent.thread
 class PlayerModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("MizlyPlayer")
+
+    // What this device is called in Android's own settings, such as "Galaxy S26 Ultra".
+    Function("device") { Settings.Global.getString(appContext.reactContext!!.contentResolver, "device_name")?.ifBlank { null } ?: Build.MODEL }
 
     AsyncFunction("full") { on: Boolean ->
       appContext.currentActivity?.window?.let {

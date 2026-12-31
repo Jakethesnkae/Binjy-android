@@ -50,7 +50,7 @@ jobs:
         with: {go-version: stable, cache: false}
       - name: Build the one with Mizly inside
         run: |
-          git clone -q --depth 1 -b plex-code https://github.com/Mizlytv/Mizly /tmp/m && cd /tmp/m && npm ci --prefix ui && npm run build --prefix ui && echo '{"at": 4000000000, "needs": 3}' > web/made.json
+          git clone -q --depth 1 https://github.com/Mizlytv/Mizly /tmp/m && cd /tmp/m && npm ci --prefix ui && npm run build --prefix ui && echo '{"at": 4000000000, "needs": 3}' > web/made.json
           tools=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)/toolchains/llvm/prebuilt/linux-x86_64/bin; S=$OLDPWD/modules/player/android/server
           one() { mkdir -p $S/$3; CGO_ENABLED=1 GOOS=android GOARCH=$1 CC="$tools/$2-clang" go build -trimpath -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o $S/$3/libmizly.so .; }
           one arm64 aarch64-linux-android26 arm64-v8a; one amd64 x86_64-linux-android26 x86_64; one 386 i686-linux-android26 x86; cd -

@@ -15,6 +15,7 @@ android {
   }
   // Made by ../sound.sh. Without it the app works too, but plays only the sound that the device can decode.
   sourceSets.main { java.srcDir 'ffmpeg/java'; jniLibs.srcDir 'ffmpeg/jniLibs' }
+  sourceSets.main.jniLibs.srcDir 'dolby/jniLibs'   // made by ../dolby.sh
   if (System.getenv('MIZLY_ALONE')) sourceSets.main.jniLibs.srcDir 'server'   // Mizly itself, from ../server.sh
 }
 

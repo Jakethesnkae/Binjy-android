@@ -32,7 +32,9 @@ const subtitles = `[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 
 Style: Default,Arial,48,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,0,2,20,20,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:01:30.00,Default,,0,0,0,,I kept the light on for you.\n`
 const film = (n: number) => ({Id: "f" + n, Type: "Movie", Name: names[n], ProductionYear: 2020 + n, OfficialRating: "PG-13", RunTimeTicks: 9e8, Overview: "Two old friends reopen the harbor light and find that someone has kept it burning every winter since they left.",
   MediaSources: [{Id: "m", DefaultAudioStreamIndex: 1, DefaultSubtitleStreamIndex: `f${n}` in FILES && n !== 3 ? -1 : 2, MediaStreams: inside("f" + n) || [{Type: "Audio", Index: 1, DisplayTitle: "English AAC"}, {Type: "Subtitle", Index: 2, DisplayTitle: "English ASS"}]}]})
-createServer((req, res) => {
+let gone = false, slow = 60   // whether the media server answers, and how many ms it waits between the pieces of a download
+createServer(async (req, res) => {
+  if (gone) return void req.socket.destroy()
   const {pathname: p, searchParams: q} = new URL(req.url!, "http://x"), json = (d: object) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(d)) }
   const picture = p.match(/^\/Items\/f(\d)\/Images\/(\w+)/)
   if (p === "/System/Info/Public") return json({ServerName: "Den", Version: "10.11", Id: "den-12345", LocalAddress: "http://10.0.2.2:9001"})
@@ -42,6 +44,12 @@ createServer((req, res) => {
   if (p.endsWith("/PlaybackInfo")) return json({PlaySessionId: "s", MediaSources: [{Id: "m", Container: p.split("/")[2] in FILES ? "mkv" : "mp4", SupportsDirectPlay: true, MediaStreams: inside(p.split("/")[2]) || [{Type: "Subtitle", Index: 2, Codec: "ass", DeliveryMethod: "External", DeliveryUrl: "/subtitles.ass"}]}]})
   if (p === "/subtitles.ass") return res.end(subtitles)
   if (picture && picture[2] !== "Logo") return res.setHeader("Content-Type", "image/jpeg").end(readFileSync(`${work}/${picture[2] === "Primary" ? "p" : "w"}${picture[1]}.jpg`))
+  if (p.endsWith("/Download")) {
+    const all = readFileSync(`${work}/${FILES[p.split("/")[2]][0]}`); res.setHeader("Content-Type", "video/x-matroska"); res.setHeader("Content-Length", all.length)
+    const some = Math.ceil(all.length / 200)
+    for (let at = 0; at < all.length; at += some) { res.write(all.subarray(at, at + some)); await sleep(slow / 1000) }
+    return res.end()
+  }
   if (p.endsWith("/stream")) {
     const all = readFileSync(`${work}/${FILES[p.split("/")[2]]?.[0] ?? "film.mp4"}`), [, from, to] = req.headers.range?.match(/bytes=(\d+)-(\d*)/) ?? [], end = to ? +to : all.length - 1
     res.setHeader("Content-Type", "video/mp4"); res.setHeader("Accept-Ranges", "bytes")
@@ -115,6 +123,15 @@ try {
     await js(`getItem(home.rows[0].items[0].server, "f3").then(i => openPlayer("Green", {server: i.server, id: "f3"}, 0, i))`)
     await page("a film with ExoPlayer", `own && video.currentTime > 2 && !video.paused`, 60); await sleep(1); shot("film")
     note("how", await js(`$("how").textContent`)); await js("closePlayer()")
+    // A download goes on while another app is open, and plays without the server
+    await js(`api("/api/downloads", {server: home.rows[0].items[0].server, id: "f3", kbps: 0})`)
+    const service = () => adb("shell", "dumpsys", "activity", "services", APP).includes("mizly.player.Downloads")
+    await until("the download's service", service, 10); await press("home"); await sleep(1); shot("downloading")
+    await until("the end of the download, with another app open", () => !service(), 60)
+    start(); await page("a whole download", `api("/api/downloads").then(d => d.items[0]?.state === "done")`, 10); gone = true
+    await js(`getItem(home.rows[0].items[0].server, "f3").then(i => openPlayer("Green", {server: i.server, id: "f3", audio: i.audio[0].id, sub: i.subs[0].id}, 0, i))`)
+    await page("a download with ExoPlayer, without its server", `own && video.currentTime > 2 && !video.paused && $("how").textContent.includes("on this device")`, 60); shot("download"); await js("closePlayer()"); gone = false
+    note("downloads", "go on in the background, and play without their server")
     // Names on the internet, which programs on Android can only look up through the system
     note("names", await js(`api("/api/connect", {type: "jellyfin", address: "https://github.com", username: "a", password: "b"}).catch(e => e.message)`))
     // Android may stop the program behind the app's back
@@ -327,6 +344,10 @@ try {
     if (await js("own") === byPage) throw Error(byPage ? "ExoPlayer kept a film without sound" : "ExoPlayer didn't play it: " + playerSays())
     await js(`box.classList.add("quiet")`); await sleep(1); const color = see(what, tv ? undefined : "crop=8:8:iw/2:ih/2")
     if (!green(color)) throw Error(`the picture isn't there: ${color}`)
+    if (id === "f6") {   // no emulator knows Dolby Vision, so here the pictures only lose the second layer, on their way to a normal decoder
+      const [, before, after] = adb("logcat", "-d", "-s", "mizly").match(/disc picture (\d+) to (\d+)/) ?? []; note("disc pictures", `${before} to ${after} bytes`)
+      if (!(+after < +before)) throw Error("the pictures of a disc weren't rewritten")
+    }
     await js(`$("close").click()`); await sleep(1)
   })
 

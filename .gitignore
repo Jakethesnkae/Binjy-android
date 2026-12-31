@@ -6,3 +6,5 @@ test/pictures/
 *.apk
 *.keystore
 /modules/player/android/server/
+/modules/player/android/dolby/
+/modules/player/dolby/target/

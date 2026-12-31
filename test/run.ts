@@ -145,6 +145,9 @@ try {
   await press(...Array(4).fill("delete")); await type("8000"); await press("enter")
   await page("the first page", `document.querySelector(".gate h1")?.textContent === "Set up Mizly"`)
   note("agent", await js("navigator.userAgent"))
+  const called = await js("window.mizlyDevice")
+  if (!called || typeof called !== "string") throw Error(`The page must hear what the device is called, not ${called}`)
+  note("called", called)
   await sleep(1); shot("setup")
 
   // The owner's account, typed with the remote or the keyboard

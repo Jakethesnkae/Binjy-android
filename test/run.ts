@@ -294,7 +294,7 @@ try {
     await press("home"); await sleep(6)
     if (!tv) {   // it goes on in a small window, with the film and without the page
       const small = () => /mode=pinned/.test(adb("shell", "dumpsys", "activity", "activities"))
-      await until("the small window", small, 10); shot("floating")
+      await until("the small window", small, 10); await sleep(1); shot("floating"); note("in the small window", await js(`JSON.stringify([document.visibilityState, video.paused, video.currentTime, innerWidth, innerHeight])`))
       const now = await js("video.currentTime"); await page("the film going on in it", `!video.paused && video.currentTime > ${now + 1}`, 10)
       const [, x1, y1, x2, y2] = adb("shell", "dumpsys", "activity", "activities").match(/mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)[^}]*mode=pinned|mode=pinned[^]*?mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)/)?.filter(n => n !== undefined).map(Number) ?? []
       note("small window", [x1, y1, x2, y2].join())

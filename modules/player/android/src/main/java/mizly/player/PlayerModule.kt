@@ -34,6 +34,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import com.facebook.react.ReactApplication
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.functions.Queues
@@ -131,8 +132,12 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
 
   private fun floats(on: Boolean) {
     tell("floating", on)
+    val activity = appContext.currentActivity ?: return
+    val app = (activity.application as? ReactApplication)?.reactHost
+    // Android calls an app in a small window paused. React Native then leaves everything for later, but the page has to hide and hear how far the film is.
+    if (on) screen.postDelayed({ if (activity.isInPictureInPictureMode) app?.onHostResume(activity) }, 300)
     // Closed instead of opened again: nobody watches any more.
-    if (!on && (appContext.currentActivity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == false && !paused) tapped()
+    else if ((activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == false) { if (!paused) tapped(); app?.onHostPause(activity) }
   }
 
   companion object { var shown: FilmView? = null }

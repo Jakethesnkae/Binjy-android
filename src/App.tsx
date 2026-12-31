@@ -19,6 +19,7 @@ export default function App() {
   const [asking, setAsking] = useState(false)
   const [lost, setLost] = useState("")
   const [wide, setWide] = useState(false)   // the player fills the screen, bars and all
+  const [floating, setFloating] = useState(false)   // the film is in a small window over another app
   const alone = useRef("")   // the address of the Mizly inside this app, if there is one
   const web = useRef<WebView<object>>(null), film = useRef<FilmPlayer>(null), page = useRef({url: "", canGoBack: false}), focused = useRef(0)
   const room = useRef(""), there = useRef(false)   // a room somebody was invited to, and whether the page is there to show it
@@ -103,13 +104,13 @@ export default function App() {
 
   const panel = asking || !!lost
   useEffect(() => { if (at && !panel) web.current?.requestFocus() }, [at, panel])   // so a remote's keys reach the page
-  return <SafeAreaProvider style={look.ground}><SafeAreaView style={look.fill} edges={wide ? [] : ["top", "right", "bottom", "left"]}><KeyboardAvoidingView style={look.fill} behavior="padding">
+  return <SafeAreaProvider style={look.ground}><SafeAreaView style={look.fill} edges={wide || floating ? [] : ["top", "right", "bottom", "left"]}><KeyboardAvoidingView style={look.fill} behavior="padding">
     <StatusBar barStyle="light-content" />
     {at && <View style={[look.fill, panel && look.hidden]}>
       {/* The page is see-through while a film plays, and the film is behind it. */}
-      <Film ref={film} style={StyleSheet.absoluteFill} pointerEvents="none" onHeard={e => heard({name: e.nativeEvent.name, data: e.nativeEvent.data})} />
-      <WebView<object> key={at.turn} ref={web} source={{uri: at.url}} style={look.clear} containerStyle={look.clear}
-        applicationNameForUserAgent={`MizlyApp/${version}+exo+home${Platform.isTV ? " TV" : ""}`} originWhitelist={["*"]} setSupportMultipleWindows={false}
+      <Film ref={film} style={StyleSheet.absoluteFill} pointerEvents="none" onHeard={e => e.nativeEvent.name === "floating" ? setFloating(!!e.nativeEvent.data) : heard({name: e.nativeEvent.name, data: e.nativeEvent.data})} />
+      <WebView<object> key={at.turn} ref={web} source={{uri: at.url}} style={look.clear} containerStyle={[look.clear, floating && look.unseen]}
+        applicationNameForUserAgent={`MizlyApp/${version}+exo+home+zoom${Platform.isTV ? " TV" : ""}`} originWhitelist={["*"]} setSupportMultipleWindows={false}
         allowsFullscreenVideo mediaPlaybackRequiresUserAction={false}   // a room starts everyone's video by itself
         injectedJavaScriptBeforeContentLoaded={`window.mizlyDevice = ${JSON.stringify(device())}; true`} injectedJavaScript={PAGE} onShouldStartLoadWithRequest={r => mayOpen(r.url)}
         onMessage={e => { if (addressOf(e.nativeEvent.url) === at.server || e.nativeEvent.data === "back") command(e.nativeEvent.data) }}
@@ -168,7 +169,7 @@ function Choice({text, main, onPress}: {text: string, main?: boolean, onPress: (
 }
 
 const look = StyleSheet.create({
-  ground: {flex: 1, backgroundColor: "#101012"}, clear: {flex: 1, backgroundColor: "transparent"}, fill: {flex: 1}, hidden: {display: "none"},
+  ground: {flex: 1, backgroundColor: "#101012"}, clear: {flex: 1, backgroundColor: "transparent"}, fill: {flex: 1}, hidden: {display: "none"}, unseen: {opacity: 0},   // not hidden: its page has to go on
   panel: {flexGrow: 1, justifyContent: "center", alignItems: "center", padding: 24}, inside: {width: "100%", maxWidth: 400},
   logo: {width: 60, height: 60}, title: {marginTop: 20, color: "#fff", fontSize: 30, fontWeight: "700"}, text: {marginTop: 8, marginBottom: 20, color: "#cfcfcf", fontSize: 16},
   field: {height: 56, paddingHorizontal: 18, marginBottom: 10, borderRadius: 16, borderWidth: 2, borderColor: "transparent", backgroundColor: "#2d2d2f", color: "#fff", fontSize: 17},

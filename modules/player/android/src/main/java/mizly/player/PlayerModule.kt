@@ -1,11 +1,15 @@
 package mizly.player
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Base64
+import android.view.PixelCopy
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.CaptioningManager
@@ -13,6 +17,8 @@ import androidx.annotation.OptIn
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -32,6 +38,8 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.R
+import com.facebook.react.ReactApplication
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.functions.Queues
@@ -70,6 +78,8 @@ class PlayerModule : Module() {
       Unit
     }
 
+    OnUserLeavesActivity { FilmView.shown?.floating?.leave() }
+
     View(FilmView::class) {
       Events("onHeard")
       AsyncFunction("load") { view: FilmView, url: String, start: Double, audio: Int, sub: Int -> view.load(url, start, audio, sub) }
@@ -104,6 +114,39 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
   private val clock = Handler(Looper.getMainLooper())
   private var ticks = 0
 
+  /** The film in a window over other apps. */
+  var floating: Floating? = null
+    private set
+
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    shown = this
+    floating = appContext.currentActivity?.let { Floating(it, screen, ::tapped, ::floats) }?.also { it.start() }
+  }
+
+  override fun onDetachedFromWindow() {
+    floating?.end(); floating = null
+    if (shown === this) shown = null
+    super.onDetachedFromWindow()
+  }
+
+  private fun float() { floating?.show(film != null && opened && !paused, film?.videoSize?.width ?: 0, film?.videoSize?.height ?: 0) }
+
+  /** The button in that window. The page hears it, so it doesn't think otherwise. */
+  private fun tapped() { if (film != null) { set("pause", if (paused) 0.0 else 1.0); tell("pause", paused) } }
+
+  private fun floats(on: Boolean) {
+    tell("floating", on)
+    val activity = appContext.currentActivity ?: return
+    val app = (activity.application as? ReactApplication)?.reactHost
+    // Android calls an app in a small window paused. React Native then leaves everything for later, but the page has to hide and hear how far the film is.
+    if (on) screen.postDelayed({ if (activity.isInPictureInPictureMode) app?.onHostResume(activity) }, 300)
+    // Closed instead of opened again: nobody watches any more.
+    else if ((activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == false) { if (!paused) tapped(); app?.onHostPause(activity) }
+  }
+
+  companion object { var shown: FilmView? = null }
+
   init { addView(screen, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
 
   private fun tell(name: String, data: Any? = null) = onHeard(mapOf("name" to name, "data" to data))
@@ -116,6 +159,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     screen.keepScreenOn = false
     film?.release()
     film = null
+    float()
   }
 
   /** Tracks count from 1 within their kind, as they are in the file. 0 is none. */
@@ -153,13 +197,36 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
 
   fun set(name: String, value: Double) {
     when (name) {
-      "pause" -> { paused = value != 0.0; film?.playWhenReady = !paused }
+      "pause" -> { paused = value != 0.0; film?.playWhenReady = !paused; float() }
       "speed" -> { speed = value.toFloat().coerceIn(.1f, 8f); film?.setPlaybackSpeed(speed) }
       "volume" -> volume = value.toFloat().coerceIn(0f, 1f)
       "mute" -> muted = value != 0.0
       "time" -> film?.let { skipping = true; it.seekTo((value * 1000).toLong()) }
+      "zoom" -> zoom(value.toFloat().coerceIn(1f, 4f))
+      "glimpse" -> glimpse()
     }
     film?.volume = if (muted) 0f else volume
+  }
+
+  /** The picture gets bigger than the screen, so no black border is left. The page knows how much. Subtitles stay as big and where they were. */
+  private fun zoom(to: Float) {
+    val frame = screen.findViewById<View>(R.id.exo_content_frame) ?: return
+    frame.scaleX = to; frame.scaleY = to
+    screen.subtitleView?.let { it.scaleX = 1 / to; it.scaleY = 1 / to }
+  }
+
+  /** A tiny gray copy of the picture, in which the page looks for black bars that are part of the film. */
+  private fun glimpse() {
+    val from = (screen.videoSurfaceView as? SurfaceView)?.takeIf { opened && it.holder.surface.isValid } ?: return
+    val small = Bitmap.createBitmap(40, 180, Bitmap.Config.ARGB_8888)
+    runCatching {
+      PixelCopy.request(from, small, { said ->
+        if (said == PixelCopy.SUCCESS && film != null) {
+          val dots = IntArray(40 * 180).also { small.getPixels(it, 0, 40, 0, 0, 40, 180) }
+          tell("glimpse", Base64.encodeToString(ByteArray(dots.size) { maxOf(Color.red(dots[it]), Color.green(dots[it]), Color.blue(dots[it])).toByte() }, Base64.NO_WRAP))
+        }
+      }, clock)
+    }
   }
 
   /** The page runs its own clock in between, so rooms stay in step. */
@@ -211,7 +278,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
       when (state) {
         Player.STATE_READY -> {
           val first = !opened
-          if (first) { opened = true; tell("duration", if (own.duration == C.TIME_UNSET) null else own.duration / 1000.0); tell("loaded") }
+          if (first) { opened = true; float(); tell("duration", if (own.duration == C.TIME_UNSET) null else own.duration / 1000.0); tell("loaded") }
           if (first || skipping) { skipping = false; tell("ready") } else tell("paused-for-cache", false)
         }
         Player.STATE_BUFFERING -> if (opened && !skipping) tell("paused-for-cache", true)
@@ -223,7 +290,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
 
     // Another app took the sound, or the headphones came out.
     override fun onPlayWhenReadyChanged(on: Boolean, why: Int) {
-      if (!on && (why == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS || why == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)) { paused = true; tell("pause", true) }
+      if (!on && (why == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS || why == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)) { paused = true; float(); tell("pause", true) }
     }
 
     override fun onPlayerError(e: PlaybackException) = fail((if (e.errorCode in 2000..2999) "network " else "") + e.errorCodeName)

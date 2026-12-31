@@ -8,6 +8,7 @@ import {version} from "./package.json"
 /** One app for phones, tablets and TVs: a TV lists only apps that ask for its launcher and bring a banner. */
 const withTV: ConfigPlugin = config => withDangerousMod(withAndroidManifest(config, c => {
   const app = AndroidConfig.Manifest.getMainApplicationOrThrow(c.modResults), main = AndroidConfig.Manifest.getMainActivityOrThrow(c.modResults)
+  main.$["android:supportsPictureInPicture"] = "true"
   // Turning the device or connecting a remote must not start the app over, because that would leave the room.
   main.$["android:configChanges"] += "|navigation|density|fontScale|layoutDirection|locale"
   app.$["android:largeHeap"] = "true"   // the film is loaded ahead into it
@@ -39,7 +40,7 @@ const config: ExpoConfig = {
   android: {
     // Google Play has it under Mizly's own name. The others keep the old one, because Android only installs an update over an app with the same name.
     package: process.env.MIZLY_PLAY ? "org.mizly.app" : "io.github.jakethesnkae.mizly",
-    versionCode: 21,
+    versionCode: 22,
     allowBackup: false,
     adaptiveIcon: {foregroundImage: "assets/icon-front.png", backgroundColor: "#6b4dff"},
     blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.VIBRATE"],

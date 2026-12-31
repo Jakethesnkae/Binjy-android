@@ -65,7 +65,18 @@ jobs:
           grep -q 'package="org.mizly.app"' "$M" && grep -q 'extractNativeLibs="true"' "$M" || { echo "::error::The bundle has the wrong name, or can't start Mizly inside it"; exit 1; }
           echo "::notice::For Google Play: $(stat -c %s Mizly-google-play.aab), $(grep -oE '(target|min)SdkVersion="[0-9]+"' "$M" | tr '\n' ' ')"
         env: {EXPO_NO_TELEMETRY: 1, MIZLY_ALONE: 1, MIZLY_PLAY: 1}
-      # What people install is signed with the key that stays, the secret ANDROID_KEY: a private key and its certificate, one after the other.
+      - uses: actions/upload-artifact@v7
+        with: {name: unsigned, path: "mizly.apk\nMizly-android.apk\nMizly-google-play.aab"}
+      - uses: actions/upload-artifact@v7
+        with: {name: tested, path: "tested.apk\nalone.apk"}
+  # What people install is signed with the key that stays, the secret ANDROID_KEY: a private key and its certificate, one after the other.
+  # On a machine of its own, where nothing that others wrote has run: whoever gets that key can make apps that pass for Mizly.
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {name: unsigned}
       - name: Sign it for good
         run: |
           [ -n "$ANDROID_KEY" ] || { echo "::warning::There is no ANDROID_KEY, so this has the temporary signature"; exit 0; }
@@ -78,8 +89,6 @@ jobs:
         env: {ANDROID_KEY: "${{secrets.ANDROID_KEY}}"}
       - uses: actions/upload-artifact@v7
         with: {name: apk, path: "mizly.apk\nMizly-android.apk\nMizly-google-play.aab"}
-      - uses: actions/upload-artifact@v7
-        with: {name: tested, path: "tested.apk\nalone.apk"}
   try:
     needs: build
     runs-on: ubuntu-24.04
@@ -125,7 +134,7 @@ jobs:
         with: {name: "pictures-${{matrix.kind}}", path: "test/pictures/*.png"}
   publish:
     if: github.ref == 'refs/heads/main'
-    needs: try
+    needs: [try, sign]
     runs-on: ubuntu-24.04
     permissions: {contents: write}
     env: {GH_TOKEN: "${{github.token}}", GH_REPO: "${{github.repository}}"}

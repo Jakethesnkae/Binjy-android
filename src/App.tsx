@@ -4,7 +4,7 @@ import {useEffect, useRef, useState} from "react"
 import {Alert, AppState, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StatusBar, StyleSheet, Text, TextInput, View} from "react-native"
 import {SafeAreaProvider, SafeAreaView} from "react-native-safe-area-context"
 import {WebView} from "react-native-webview"
-import {device, door, Film, full, near, type FilmPlayer} from "../modules/player"
+import {device, door, emulated, Film, full, near, type FilmPlayer} from "../modules/player"
 import {version} from "../package.json"
 import {addressOf, findMizly, roomIn} from "./address"
 import {carry, heard as heardLately, home, who} from "./home"
@@ -119,7 +119,7 @@ export default function App() {
         onLoadStart={() => { there.current = false; film.current?.stop().catch(() => {}); if (!panel && focused.current !== at.turn) { focused.current = at.turn; web.current?.requestFocus() } }}
         onError={e => alone.current ? void setTimeout(() => { alone.current = ""; enter().catch(() => {}) }, 1000) : setLost(e.nativeEvent.description.startsWith("SSL") ? "This device doesn't trust its security certificate." : "Check that it's running and that this device is connected.")}
         onRenderProcessGone={() => setAt({...at, url: alone.current || at.server + "/", turn: at.turn + 1})} renderError={() => <View style={look.ground} />}
-        webviewDebuggingEnabled />{/* lets the test look inside the page; on a real device it takes a cable and permission */}
+        webviewDebuggingEnabled={emulated} />{/* lets the test look inside the page */}
     </View>}
     {panel && (lost && !at ? <Panel title="Mizly couldn't start" text={lost}><Choice text="Try again" main onPress={() => { enter().catch(e => setLost(String(e))) }} /></Panel> : lost && !asking ? <Panel title={`Can't reach ${at!.server}`} text={lost}>
       <Choice text="Try again" main onPress={() => open(at!.server)} />

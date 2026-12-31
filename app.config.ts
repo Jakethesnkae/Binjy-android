@@ -39,7 +39,7 @@ const config: ExpoConfig = {
   android: {
     // Google Play has it under Mizly's own name. The others keep the old one, because Android only installs an update over an app with the same name.
     package: process.env.MIZLY_PLAY ? "org.mizly.app" : "io.github.jakethesnkae.mizly",
-    versionCode: 20,
+    versionCode: 21,
     allowBackup: false,
     adaptiveIcon: {foregroundImage: "assets/icon-front.png", backgroundColor: "#6b4dff"},
     blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.VIBRATE"],

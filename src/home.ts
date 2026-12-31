@@ -1,4 +1,5 @@
 import {near} from "../modules/player"
+import {names} from "./address"
 
 let last = {at: -Infinity, found: Promise.resolve<{address: string}[]>([])}
 /** What answered on the network lately, so a film doesn't wait for it every time. */
@@ -18,7 +19,7 @@ export function home(o: {type?: unknown, id?: unknown, tried?: unknown}): Promis
   if (!/^[\w-]{6,80}$/.test(id)) return Promise.resolve("")
   if (known && performance.now() - known.at < 60000) return known.found
   const first = (list: string[]) => new Promise<string>(ok => {
-    const tries = [...new Set(list)].filter(a => PRIVATE.test(a)).slice(0, 24).map(a => a.replace(/\/+$/, "")).map(a => get(a + path, 1500, r => r.text()).then(text => { if (text.includes(`"${id}"`)) ok(a) }, () => {}))
+    const tries = [...new Set(list)].filter(a => PRIVATE.test(a)).slice(0, 24).map(a => a.replace(/\/+$/, "")).map(a => get(a + path, 1500, r => r.text()).then(text => { if (names(text, id)) ok(a) }, () => {}))
     void Promise.all(tries).then(() => ok(""))
   })
   const found = first(tried).then(async at => at || first((await heard()).map(n => n.address)))

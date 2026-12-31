@@ -26,3 +26,6 @@ export async function findMizly(address: string): Promise<string | null> {
     return options && "setup" in options ? addressOf(answer.url) : null
   } finally { clearTimeout(timer) }
 }
+
+/** Whether a media server's answer about itself names this id. The word alone isn't enough: a router's page could have it anywhere. */
+export const names = (answer: string, id: string) => new RegExp(`("Id"\\s*:|machineIdentifier("\\s*:|=))\\s*"${id}"`).test(answer)

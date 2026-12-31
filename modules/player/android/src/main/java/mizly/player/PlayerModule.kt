@@ -49,6 +49,8 @@ class PlayerModule : Module() {
     // What this device is called in Android's own settings, such as "Galaxy S26 Ultra".
     Function("device") { Settings.Global.getString(appContext.reactContext!!.contentResolver, "device_name")?.ifBlank { null } ?: Build.MODEL }
 
+    Constant("emulated") { Build.HARDWARE == "ranchu" }
+
     AsyncFunction("full") { on: Boolean ->
       appContext.currentActivity?.window?.let {
         val bars = WindowCompat.getInsetsController(it, it.decorView)

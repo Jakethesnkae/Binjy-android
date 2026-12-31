@@ -16,5 +16,8 @@ export const door = () => requireNativeModule<{door(): Promise<string>}>("MizlyP
 /** Hides or shows Android's own bars. */
 export const full = (on: boolean) => requireNativeModule<{full(on: boolean): Promise<void>}>("MizlyPlayer").full(on)
 
+/** Whether this is a pretend device on a computer, as in the test. */
+export const emulated = requireNativeModule<{emulated: boolean}>("MizlyPlayer").emulated
+
 /** What this device is called in Android's own settings. */
 export const device = () => requireNativeModule<{device(): string}>("MizlyPlayer").device()

@@ -10,7 +10,8 @@ import kotlin.math.roundToInt
 /** How much later the sound and the subtitles come than in the file, in millionths of a second. The film's clock is the sound's, so for later sound the picture runs ahead. */
 class Timing { @Volatile var sound = 0L; @Volatile var words = 0L }
 
-/** A part of the film that lives in a moment a little before or after the clock's. */
+/** A part of the film that lives in a moment a little before or after the clock's.
+    shortcut: a line that is on the screen when someone moves subtitles later stays until the next line. Clear it here if that ever bothers anyone. */
 @OptIn(UnstableApi::class)
 class Shifted(part: Renderer, private val ahead: () -> Long) : ForwardingRenderer(part) {
   override fun render(positionUs: Long, elapsedRealtimeUs: Long) = super.render(positionUs + ahead(), elapsedRealtimeUs)

@@ -170,13 +170,18 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     squeeze?.release(); squeeze = null
     val own = film ?: return
     if (!night || channels == 0 || Build.VERSION.SDK_INT < 28) return
-    squeeze = runCatching {
-      DynamicsProcessing(0, own.audioSessionId, DynamicsProcessing.Config.Builder(DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, channels, false, 0, true, 1, false, 0, true).build()).apply {
-        setMbcBandAllChannelsTo(0, DynamicsProcessing.MbcBand(true, 20000f, 5f, 250f, 6f, -36f, 6f, -90f, 1f, 0f, 12f))
-        setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -1f, 0f))
-        enabled = true
-      }
-    }.onFailure { Log.i("mizly", "no night mode on this device: $it") }.getOrNull()
+    // Android mixes some sound before this, such as one channel to two, and only takes the number of channels that comes out of that.
+    var why: Throwable? = null
+    squeeze = listOf(channels, 2, 6, 8, 1).distinct().firstNotNullOfOrNull { many ->
+      runCatching {
+        DynamicsProcessing(0, own.audioSessionId, DynamicsProcessing.Config.Builder(DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, many, false, 0, true, 1, false, 0, true).build()).apply {
+          setMbcBandAllChannelsTo(0, DynamicsProcessing.MbcBand(true, 20000f, 5f, 250f, 6f, -36f, 6f, -90f, 1f, 0f, 12f))
+          setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -1f, 0f))
+          enabled = true
+        }
+      }.onFailure { why = it }.getOrNull()
+    }
+    if (squeeze == null) Log.i("mizly", "no night mode on this device: $why")
     tell("night", squeeze != null)
   }
 

@@ -1,11 +1,15 @@
 package mizly.player
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Base64
+import android.view.PixelCopy
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.CaptioningManager
@@ -34,6 +38,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.R
 import com.facebook.react.ReactApplication
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.Promise
@@ -197,8 +202,31 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
       "volume" -> volume = value.toFloat().coerceIn(0f, 1f)
       "mute" -> muted = value != 0.0
       "time" -> film?.let { skipping = true; it.seekTo((value * 1000).toLong()) }
+      "zoom" -> zoom(value.toFloat().coerceIn(1f, 4f))
+      "glimpse" -> glimpse()
     }
     film?.volume = if (muted) 0f else volume
+  }
+
+  /** The picture gets bigger than the screen, so no black border is left. The page knows how much. Subtitles stay as big and where they were. */
+  private fun zoom(to: Float) {
+    val frame = screen.findViewById<View>(R.id.exo_content_frame) ?: return
+    frame.scaleX = to; frame.scaleY = to
+    screen.subtitleView?.let { it.scaleX = 1 / to; it.scaleY = 1 / to }
+  }
+
+  /** A tiny gray copy of the picture, in which the page looks for black bars that are part of the film. */
+  private fun glimpse() {
+    val from = (screen.videoSurfaceView as? SurfaceView)?.takeIf { opened && it.holder.surface.isValid } ?: return
+    val small = Bitmap.createBitmap(40, 180, Bitmap.Config.ARGB_8888)
+    runCatching {
+      PixelCopy.request(from, small, { said ->
+        if (said == PixelCopy.SUCCESS && film != null) {
+          val dots = IntArray(40 * 180).also { small.getPixels(it, 0, 40, 0, 0, 40, 180) }
+          tell("glimpse", Base64.encodeToString(ByteArray(dots.size) { maxOf(Color.red(dots[it]), Color.green(dots[it]), Color.blue(dots[it])).toByte() }, Base64.NO_WRAP))
+        }
+      }, clock)
+    }
   }
 
   /** The page runs its own clock in between, so rooms stay in step. */

@@ -291,6 +291,14 @@ try {
     await js("toggle()"); await sleep(1); const held = await js("video.currentTime"); await sleep(1.5)
     if (await js("video.currentTime") !== held) throw Error("a pause doesn't hold")
     await js("toggle()"); await page("playing again", `video.currentTime > ${held + 1}`)
+    // Without borders the picture reaches the edges of the phone, and whole again it doesn't.
+    note("borderless", await js(`JSON.stringify([borderless, closer(), visible, seen, innerWidth, innerHeight])`))
+    if (!tv) {
+      const edge = (name: string) => see(name, "crop=8:8:12:ih/2")
+      await js(`box.classList.add("quiet")`); await sleep(1); const filled = edge("borderless"); await js(`$("size").click()`); await sleep(1); await js(`box.classList.add("quiet")`); await sleep(4); const whole = edge("bordered")
+      note("the edge, filled and whole", `${filled} | ${whole}`); if (!green(filled) || green(whole)) throw Error(`the edge of the screen is ${filled} without borders and ${whole} with`)
+      await js(`$("size").click()`); await sleep(1); await js(`box.classList.add("quiet")`)
+    }
     await press("home"); await sleep(6)
     if (!tv) {   // it goes on in a small window, with the film and without the page
       const small = () => /mode=pinned/.test(adb("shell", "dumpsys", "activity", "activities"))

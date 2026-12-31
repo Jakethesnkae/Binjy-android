@@ -93,12 +93,10 @@ export default function App() {
     else if (o.do === "set") film.current?.set(String(o.name), n(o.value)).catch(() => {})
   }
   const heard = (what: object) => { if (addressOf(page.current.url) === at?.server) web.current?.injectJavaScript(`window.mizlyHear?.(${JSON.stringify(what)}); true`) }
-  const plex = (url: string) => /^https:\/\/([a-z0-9-]+\.)*plex\.tv$/.test(addressOf(url) ?? "")
   const mayOpen = (url: string) => {
     if (url.startsWith("mizly:")) { if (addressOf(page.current.url) === at?.server) command(url.slice(6)); return false }
-    // Connecting Plex goes through its own site and comes back. That site also loads parts from elsewhere.
-    if (addressOf(url) === at?.server || plex(url) || plex(page.current.url)) return true
-    if (addressOf(url)) Linking.openURL(url).catch(() => {})   // TVs often have no browser
+    if (addressOf(url) === at?.server) return true
+    if (addressOf(url)) Linking.openURL(url).catch(() => {})   // the browser someone chose on this device, also for Plex. TVs often have none
     return false
   }
 
@@ -110,7 +108,7 @@ export default function App() {
       {/* The page is see-through while a film plays, and the film is behind it. */}
       <Film ref={film} style={StyleSheet.absoluteFill} pointerEvents="none" onHeard={e => e.nativeEvent.name === "floating" ? setFloating(!!e.nativeEvent.data) : heard({name: e.nativeEvent.name, data: e.nativeEvent.data})} />
       <WebView<object> key={at.turn} ref={web} source={{uri: at.url}} style={look.clear} containerStyle={[look.clear, floating && look.unseen]}
-        applicationNameForUserAgent={`MizlyApp/${version}+exo+home+zoom+words+night${Platform.isTV ? " TV" : ""}`} originWhitelist={["*"]} setSupportMultipleWindows={false}
+        applicationNameForUserAgent={`MizlyApp/${version}+exo+home+zoom+words+night+late+out${Platform.isTV ? "+rate TV" : ""}`} originWhitelist={["*"]} setSupportMultipleWindows={false}
         allowsFullscreenVideo mediaPlaybackRequiresUserAction={false}   // a room starts everyone's video by itself
         injectedJavaScriptBeforeContentLoaded={`window.mizlyDevice = ${JSON.stringify(device())}; true`} injectedJavaScript={PAGE} onShouldStartLoadWithRequest={r => mayOpen(r.url)}
         onMessage={e => { if (addressOf(e.nativeEvent.url) === at.server || e.nativeEvent.data === "back") command(e.nativeEvent.data) }}

@@ -162,6 +162,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
 
   // ---------- night mode: loud scenes quieter, quiet ones louder
   private val calm = Calm()
+  private val timing = Timing()
   private var channels = 0   // of the sound that comes out here. 0 is sound that goes to a receiver untouched, which nothing here can change
   private fun night() = tell("night", calm.on && channels > 0)
 
@@ -176,6 +177,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     channels = 0
     film?.release()
     film = null
+    clock.postDelayed({ if (film == null) pace(0f) }, 1500)   // not before the next episode, which mostly has the same speed
     float()
   }
 
@@ -184,7 +186,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
     stop()
     opened = false; skipping = false
     // Sound that neither the device nor the receiver behind it can take is decoded by FFmpeg, if sound.sh has built it.
-    val own = ExoPlayer.Builder(context, Renderers(context, calm).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+    val own = ExoPlayer.Builder(context, Renderers(context, calm, timing).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
       .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultHttpDataSource.Factory().setUserAgent("Mizly").setAllowCrossProtocolRedirects(true), Discs(context)))
       // ExoPlayer's own limit is more than all the memory that an app gets on a small TV stick.
       .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes((Runtime.getRuntime().maxMemory() / 3).coerceAtMost(200_000_000).toInt()).build())
@@ -225,9 +227,34 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
       "glimpse" -> glimpse()
       "sub-size" -> { size = value.toFloat().coerceIn(50f, 300f); dress() }
       "sub-color" -> { color = value.toInt() and 0xffffff; dress() }
+      "sub-delay" -> timing.words = (value.coerceIn(-60.0, 60.0) * 1e6).toLong()
+      "audio-delay" -> timing.sound = (value.coerceIn(-5.0, 5.0) * 1e6).toLong()
+      "rate" -> matches = value != 0.0
       "night" -> { calm.on = value != 0.0; night() }
     }
     film?.volume = if (muted) 0f else volume
+  }
+
+  // ---------- the TV's refresh rate
+  private var matches = false   // whether someone wants it to follow the film
+
+  /** Gives the screen the film's own speed, or with 0 the usual one. */
+  private fun pace(fps: Float) {
+    val window = appContext.currentActivity?.window ?: return
+    var mode = 0
+    if (fps > 0) {
+      val tv = display ?: return
+      val now = tv.mode
+      val alike = tv.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+      val at = rateFor(alike.map { it.refreshRate }, alike.indexOfFirst { it.modeId == now.modeId }.coerceAtLeast(0), fps)
+      if (at < 0) return
+      mode = alike[at].modeId
+      // The TV is black for a moment. The film waits, so nobody misses its start.
+      val own = film ?: return
+      own.playWhenReady = false
+      clock.postDelayed({ if (film === own) own.playWhenReady = !paused }, 2000)
+    }
+    if (window.attributes.preferredDisplayModeId != mode) window.attributes = window.attributes.apply { preferredDisplayModeId = mode }
   }
 
   /** The picture gets bigger than the screen, so no black border is left. The page knows how much. Subtitles stay as big and where they were. */
@@ -286,6 +313,7 @@ class FilmView(context: Context, appContext: AppContext) : ExpoView(context, app
       tell("video-params", mapOf("w" to format.width, "h" to format.height, "gamma" to if (dolby) "pq" else gamma, "colormatrix" to if (dolby) "dolbyvision" else ""))
       tell("video-target-params", mapOf("gamma" to if (display?.isHdr == true && (dolby || gamma != "bt.1886")) "pq" else "bt.1886"))
       tell("container-fps", if (format.frameRate > 0) format.frameRate.toDouble() else null)
+      if (matches) pace(format.frameRate)
       tell("video-codec", format.sampleMimeType?.substringAfter("/"))
       tell("video-bitrate", if (format.bitrate > 0) format.bitrate else null)
       val heard = sound?.getTrackFormat(0)

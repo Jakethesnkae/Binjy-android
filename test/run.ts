@@ -128,7 +128,12 @@ try {
       await js(`getItem(home.rows[0].items[0].server, "f3").then(i => openPlayer("Green", {server: i.server, id: "f3", sub: i.subs[0].id}, 0, i))`); await page("its subtitles", "own && video.currentTime > 2", 60)
       await js(`box.classList.add("quiet")`); await sleep(1); const dots = () => run("sh", "-c", "adb exec-out screencap -p | ffmpeg -v error -f image2pipe -c:v png -i - -vf scale=640:-1,format=gray -f rawvideo -").filter(v => v > 225).length, before = dots()
       await js(`setWords("wordSize", 200)`); await sleep(1.5); const after = dots(); shot("words"); note("subtitle, normal and huge", `${before} and ${after} white dots`); if (after < before * 2) throw Error("subtitles didn't get bigger")
-      await js(`setWords("wordSize", 100); setNight(true)`); await sleep(2); const night = await js(`JSON.stringify([aboutOwn().find(([n]) => n === "Audio")[1].find(([n]) => n === "Night mode"), video.paused])`); note("night mode", night); if (!/on/i.test(night.split(",")[1]) || !night.endsWith("false]")) throw Error("night mode isn't on"); await js("setNight(false); closePlayer()")
+      await js(`setWords("wordSize", 100); setNight(true)`); await sleep(2); const night = await js(`JSON.stringify([aboutOwn().find(([n]) => n === "Audio")[1].find(([n]) => n === "Night mode"), video.paused])`); note("night mode", night); if (!/on/i.test(night.split(",")[1]) || !night.endsWith("false]")) throw Error("night mode isn't on"); await js("setNight(false)")
+      if (await js("typeof setLate === 'function'")) {   // the subtitle is there from the start, so a minute later it isn't yet. From the start, because a line that is already on the screen stays until the next one
+        await js(`setLate("sub", 60); seekTo(0)`); await sleep(7); await js(`box.classList.add("quiet")`); await sleep(1); const gone = dots() /* with what else is white on a phone */; shot("late"); await js(`setLate("sub", 0)`); await sleep(3); await js(`box.classList.add("quiet")`); await sleep(1); const there = dots(); note("subtitle, a minute later and as it was", `${gone} and ${there} white dots`); if (there - gone < 200) throw Error("subtitles don't move")
+        await js(`setLate("audio", .5)`); await sleep(2); const was = await js("video.currentTime"); await sleep(2); if (!await js(`own && !video.paused && video.currentTime > ${was + 1}`)) throw Error("the film doesn't go on with later sound"); await js(`setLate("audio", 0)`)
+      }
+      await js("closePlayer()")
     }
     // A download goes on while another app is open, and plays without the server
     await js(`api("/api/downloads", {server: home.rows[0].items[0].server, id: "f3", kbps: 0})`)
@@ -289,7 +294,7 @@ try {
     try {
       await sleep(1); note("heard on the network", await js(`OWN.near().then(n => JSON.stringify(n))`))
       await js(`location.hash = "#/connect"`); await page("the server it heard", `main.innerText.includes("Attic")`, 15); shot("near")
-      await js(`[...document.querySelectorAll("main .group button")].find(b => b.innerText.includes("Attic")).click()`); await page("its address filled in", `document.querySelector(".form input").value === "http://127.0.0.1:9002"`)
+      await js(`[...document.querySelectorAll("main .group button")].find(b => b.innerText.includes("Attic")).click()`); await page("its sign-in page", `!!main.querySelector(".meet h2")`); shot("met")
       await js(`location.hash = "#/"`); await page("home", `document.querySelectorAll(".card").length > 5`)
     } finally { says.kill() }
   })

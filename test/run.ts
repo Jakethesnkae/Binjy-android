@@ -109,7 +109,7 @@ try {
   // A new emulator restarts Google's own services for a while, and Android then closes every app that uses them.
   await sleep(tv ? 120 : 30)
   adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  // Android's one-time tip about full screen, which takes the first Back
-  try { adb("uninstall", APP) } catch {}   // both kinds have the same name
+  for (const name of ["io.github.jakethesnkae.mizly", "io.github.jakethesnkae.mizly.tv"]) try { adb("uninstall", name) } catch {}   // with two of them, Android asks which one opens a link
   adb("install", "-r", ALONE ? `alone-${tv ? "tv" : "android"}.apk` : "tested.apk")
 
   if (ALONE) {   // The app people get: Mizly runs on the device itself, so the one next to this test isn't needed

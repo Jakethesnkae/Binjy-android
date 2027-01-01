@@ -1,14 +1,15 @@
 # Mizly for Android and Android TV
 
-One app for phones, tablets and TVs. It connects to your own Plex, Jellyfin, Emby and Silo. There is no login: [Mizly](https://github.com/Mizlytv/Mizly) itself runs
-inside the app, and your servers and settings stay on your device.
+Two apps: one for phones and tablets, and one for TVs. They connect to your own Plex, Jellyfin, Emby and Silo. There is no login: [Mizly](https://github.com/Mizlytv/Mizly) itself runs
+inside them, and your servers and settings stay on your device.
 
 ## Install
 
 Download [Mizly-android.apk](https://github.com/Mizlytv/Mizly-android/releases/latest/download/Mizly-android.apk) and open it. Android asks once whether your
 browser may install apps. It needs Android 8 or newer.
 
-On a TV, send the file over with an app such as *Send files to TV*, or run `adb install Mizly-android.apk` from a computer.
+On Android TV and Fire TV it's [Mizly-tv.apk](https://github.com/Mizlytv/Mizly-android/releases/latest/download/Mizly-tv.apk). Get it with the app *Downloader*, or run `adb install Mizly-tv.apk` from a
+computer. Up to 0.14 one app did both. A TV that has that one needs the new one installed beside it, and your servers added once more. Then remove the old one.
 
 ## What the app adds to the website
 
@@ -51,12 +52,13 @@ If all of that works, a new version number in `package.json` becomes a release.
 
 The app includes parts of [FFmpeg](https://ffmpeg.org) 6.1.7 under the LGPL 2.1, and Google's Media3 under the Apache License 2.0. `modules/player/sound.sh` gets and builds both sources.
 
-## The three kinds
+## The kinds
 
-- **Mizly-android.apk**, under [the newest release](https://github.com/Mizlytv/Mizly-android/releases/latest), has Mizly inside it. It runs as a program of its own on the device
-  (`modules/player/server.sh` fetches it, `Server.kt` starts it), only for this app. Building with `MIZLY_ALONE=1` makes it.
-- **Mizly-google-play.aab**, next to it, is the same app for Google Play, where it's called `org.mizly.app`. `MIZLY_PLAY=1` makes it. A device can have both, because to Android they are two apps.
-- **mizly.apk**, under [the test build](https://github.com/Mizlytv/Mizly-android/releases/tag/test), opens a Mizly on a server instead, such as one you run yourself. That one has accounts, invite links
+- **Mizly-android.apk** and **Mizly-tv.apk**, under [the newest release](https://github.com/Mizlytv/Mizly-android/releases/latest), have Mizly inside them. It runs as a program of its own on the device
+  (`modules/player/server.sh` fetches it, `Server.kt` starts it), only for this app. Building with `MIZLY_ALONE=1` makes the one for phones, and with `MIZLY_TV=1` too the one for TVs.
+- **Mizly-google-play.aab** and **Mizly-tv-google-play.aab**, next to them, are the same apps for Google Play, where they're called `org.mizly.app` and `org.mizly.tv`. `MIZLY_PLAY=1` makes them. To Android these are
+  other apps, so a device can have both.
+- **mizly.apk**, under [the test build](https://github.com/Mizlytv/Mizly-android/releases/tag/test), opens a Mizly on a server instead, such as one you run yourself. It runs on phones and TVs alike. That one has accounts, invite links
   and watching together. *Change Mizly* in its settings switches to another address.
 
 ## License

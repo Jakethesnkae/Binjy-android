@@ -7,7 +7,7 @@ import {writeFile} from "node:fs/promises"
 import {tmpdir} from "node:os"
 import {chromecast} from "./chromecast.ts"
 
-const tv = process.argv[2] === "tv", ALONE = process.argv[3] === "alone", APP = "io.github.jakethesnkae.mizly", HOST = "10.0.2.2:8000"
+const tv = process.argv[2] === "tv", ALONE = process.argv[3] === "alone", APP = "io.github.jakethesnkae.mizly" + (tv && ALONE ? ".tv" : ""), HOST = "10.0.2.2:8000"
 const work = mkdtempSync(tmpdir() + "/media-"), pictures = new URL("pictures/", import.meta.url).pathname, notes: string[] = []
 mkdirSync(pictures, {recursive: true})
 const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, {maxBuffer: 1 << 28, timeout: 120000, stdio: ["ignore", "pipe", "pipe"]})
@@ -109,8 +109,8 @@ try {
   // A new emulator restarts Google's own services for a while, and Android then closes every app that uses them.
   await sleep(tv ? 120 : 30)
   adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  // Android's one-time tip about full screen, which takes the first Back
-  try { adb("uninstall", APP) } catch {}   // both kinds have the same name
-  adb("install", "-r", ALONE ? "alone.apk" : "tested.apk")
+  for (const name of ["io.github.jakethesnkae.mizly", "io.github.jakethesnkae.mizly.tv"]) try { adb("uninstall", name) } catch {}   // with two of them, Android asks which one opens a link
+  adb("install", "-r", ALONE ? `alone-${tv ? "tv" : "android"}.apk` : "tested.apk")
 
   if (ALONE) {   // The app people get: Mizly runs on the device itself, so the one next to this test isn't needed
     mizly.kill()
@@ -252,7 +252,15 @@ try {
     await press("ok"); await page("a pause", "video.paused")
     await press("ok"); await page("playing again", "!video.paused")
   })
-  else await part("full screen", async () => {
+  else await part("held sideways", async () => {
+    const turn = (to: number) => { adb("shell", "settings", "put", "system", "accelerometer_rotation", "0"); adb("shell", "settings", "put", "system", "user_rotation", String(to)) }
+    const [short, long] = adb("shell", "wm", "size").match(/(\d+)x(\d+)/)!.slice(1).map(Number).sort((a, b) => a - b)
+    turn(1)
+    try { await page("all of the screen, without pressing full screen", `!document.fullscreenElement && Math.abs(innerWidth * devicePixelRatio - ${long}) < 4 && Math.abs(innerHeight * devicePixelRatio - ${short}) < 4`); shot("sideways") }
+    catch (e) { note("sideways", `${await js("[innerWidth * devicePixelRatio, innerHeight * devicePixelRatio]")} of ${long}x${short}`); shot("sideways"); throw e }
+    finally { turn(0); await sleep(2); adb("shell", "settings", "put", "system", "accelerometer_rotation", "1") }
+  })
+  if (!tv) await part("full screen", async () => {
     await js(`$("full").click()`); await page("full screen", "!!document.fullscreenElement && innerWidth > innerHeight")
     await sleep(2); await js("wake()"); await sleep(.5); shot("full")
     // The menus must really be on the screen there, not only in the page. A finger opens one, and the picture has to change.

@@ -45,36 +45,45 @@ jobs:
           $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android mizly.apk && $T/apksigner verify mizly.apk
           echo "::notice::tested $(stat -c %s tested.apk), to install $(stat -c %s mizly.apk): $(unzip -l mizly.apk | grep -o 'lib/[^/]*' | sort -u | tr '\n' ' ')"
         env: {EXPO_NO_TELEMETRY: 1}
-      # The one people get: the same app with Mizly inside it, so it needs no server and no login.
-      - name: Build the one with Mizly inside
+      # The ones people get have Mizly inside them, so they need no server and no login. Phones and TVs each have an app of their own.
+      - name: Build the ones with Mizly inside
         run: |
           bash modules/player/server.sh
-          npx expo prebuild -p android --no-install --clean
-          cp ~/.android/debug.keystore android/app/debug.keystore
-          (cd android && ./gradlew --build-cache assembleRelease > ../log.txt 2>&1) || { tail -80 log.txt; grep -E 'error:|^e: |FAILED|wrong:|^> |Error:' log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
-          cp android/app/build/outputs/apk/release/app-release.apk alone.apk
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          cp alone.apk slim.apk && zip -qd slim.apk 'lib/x86*'
-          $T/zipalign -P 16 -f 4 slim.apk Mizly-android.apk
-          $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android Mizly-android.apk && $T/apksigner verify Mizly-android.apk
-          echo "::notice::With Mizly inside: $(stat -c %s Mizly-android.apk), $(unzip -l Mizly-android.apk | grep -c libmizly) x Mizly"
+          for kind in android tv; do
+            [ $kind = tv ] && export MIZLY_TV=1
+            npx expo prebuild -p android --no-install --clean
+            cp ~/.android/debug.keystore android/app/debug.keystore
+            (cd android && ./gradlew --build-cache assembleRelease > ../log.txt 2>&1) || { tail -80 log.txt; grep -E 'error:|^e: |FAILED|wrong:|^> |Error:' log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+            cp android/app/build/outputs/apk/release/app-release.apk alone-$kind.apk
+            cp alone-$kind.apk slim.apk && zip -qd slim.apk 'lib/x86*'
+            $T/zipalign -P 16 -f 4 slim.apk Mizly-$kind.apk
+            $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android Mizly-$kind.apk && $T/apksigner verify Mizly-$kind.apk
+            about=$($T/aapt2 dump badging Mizly-$kind.apk); tv=$(grep -c '^leanback-launchable' <<< "$about" || true)
+            [ "$tv" = $([ $kind = tv ] && echo 1 || echo 0) ] && grep -q "^package: name='io.github.jakethesnkae.mizly$([ $kind = tv ] && echo .tv)'" <<< "$about" || { echo "::error::Mizly-$kind.apk is for the wrong kind of device"; exit 1; }
+            echo "::notice::Mizly-$kind.apk: $(stat -c %s Mizly-$kind.apk), $(unzip -l Mizly-$kind.apk | grep -c libmizly) x Mizly"
+          done
         env: {EXPO_NO_TELEMETRY: 1, MIZLY_ALONE: 1}
-      # Google Play takes a bundle, and makes the files for each kind of device from it.
-      - name: Build the one for Google Play
+      # Google Play takes bundles, and makes the files for each kind of device from them.
+      - name: Build the ones for Google Play
         run: |
-          npx expo prebuild -p android --no-install --clean
-          cp ~/.android/debug.keystore android/app/debug.keystore
-          (cd android && ./gradlew --build-cache bundleRelease > ../log.txt 2>&1) || { tail -80 log.txt; grep -E 'error:|^e: |FAILED|wrong:|^> |Error:' log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
-          cp android/app/build/outputs/bundle/release/app-release.aab Mizly-google-play.aab
-          zip -qd Mizly-google-play.aab 'META-INF/*'   # the temporary signature
-          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); M=$(find android/app/build -path '*release*' -name AndroidManifest.xml | xargs grep -l 'targetSdkVersion' | head -1)
-          grep -q 'package="org.mizly.app"' "$M" && grep -q 'extractNativeLibs="true"' "$M" || { echo "::error::The bundle has the wrong name, or can't start Mizly inside it"; exit 1; }
-          echo "::notice::For Google Play: $(stat -c %s Mizly-google-play.aab), $(grep -oE '(target|min)SdkVersion="[0-9]+"' "$M" | tr '\n' ' ')"
+          for kind in app tv; do
+            to=Mizly-google-play.aab
+            [ $kind = tv ] && { export MIZLY_TV=1; to=Mizly-tv-google-play.aab; }
+            npx expo prebuild -p android --no-install --clean
+            cp ~/.android/debug.keystore android/app/debug.keystore
+            (cd android && ./gradlew --build-cache bundleRelease > ../log.txt 2>&1) || { tail -80 log.txt; grep -E 'error:|^e: |FAILED|wrong:|^> |Error:' log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+            cp android/app/build/outputs/bundle/release/app-release.aab $to
+            zip -qd $to 'META-INF/*'   # the temporary signature
+            M=$(find android/app/build -path '*release*' -name AndroidManifest.xml | xargs grep -l 'targetSdkVersion' | head -1)
+            grep -q "package=\"org.mizly.$kind\"" "$M" && grep -q 'extractNativeLibs="true"' "$M" || { echo "::error::$to has the wrong name, or can't start Mizly inside it"; exit 1; }
+            echo "::notice::$to: $(stat -c %s $to), $(grep -oE '(target|min)SdkVersion="[0-9]+"' "$M" | tr '\n' ' ')"
+          done
         env: {EXPO_NO_TELEMETRY: 1, MIZLY_ALONE: 1, MIZLY_PLAY: 1}
       - uses: actions/upload-artifact@v7
-        with: {name: unsigned, path: "mizly.apk\nMizly-android.apk\nMizly-google-play.aab"}
+        with: {name: unsigned, path: "mizly.apk\nMizly-android.apk\nMizly-tv.apk\nMizly-google-play.aab\nMizly-tv-google-play.aab"}
       - uses: actions/upload-artifact@v7
-        with: {name: tested, path: "tested.apk\nalone.apk"}
+        with: {name: tested, path: "tested.apk\nalone-*.apk"}
   # What people install is signed with the key that stays, the secret ANDROID_KEY: a private key and its certificate, one after the other.
   # On a machine of its own, where nothing that others wrote has run: whoever gets that key can make apps that pass for Mizly.
   sign:
@@ -89,12 +98,13 @@ jobs:
           umask 077; trap 'rm -f key.pem key.der cert.pem key.p12' EXIT; tr -d '\r' <<< "$ANDROID_KEY" > key.pem
           openssl pkcs8 -topk8 -nocrypt -in key.pem -outform DER -out key.der && openssl x509 -in key.pem -out cert.pem || { echo "::error::ANDROID_KEY needs both parts: the private key and the certificate"; exit 1; }
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $T/apksigner sign --key key.der --cert cert.pem Mizly-tv.apk && $T/apksigner verify Mizly-tv.apk
           $T/apksigner sign --key key.der --cert cert.pem Mizly-android.apk && $T/apksigner verify --print-certs Mizly-android.apk | sed -n 's/.*SHA-256/::notice::Signed for good. SHA-256/p' | head -1
           openssl pkcs12 -export -in key.pem -name mizly -passout pass:android -out key.p12   # only for the next line
-          jarsigner -keystore key.p12 -storetype PKCS12 -storepass android -digestalg SHA-256 -sigalg SHA256withRSA Mizly-google-play.aab mizly > /dev/null && jarsigner -verify Mizly-google-play.aab | grep -q 'jar verified'
+          for f in Mizly-google-play.aab Mizly-tv-google-play.aab; do jarsigner -keystore key.p12 -storetype PKCS12 -storepass android -digestalg SHA-256 -sigalg SHA256withRSA $f mizly > /dev/null && jarsigner -verify $f | grep -q 'jar verified' || exit 1; done
         env: {ANDROID_KEY: "${{secrets.ANDROID_KEY}}"}
       - uses: actions/upload-artifact@v7
-        with: {name: apk, path: "mizly.apk\nMizly-android.apk\nMizly-google-play.aab"}
+        with: {name: apk, path: "mizly.apk\nMizly-android.apk\nMizly-tv.apk\nMizly-google-play.aab\nMizly-tv-google-play.aab"}
   try:
     needs: build
     runs-on: ubuntu-24.04
@@ -153,8 +163,8 @@ jobs:
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           v=v$($T/aapt2 dump badging Mizly-android.apk | grep -oP "versionName='\K[^']+")
           gh release view "$v" >/dev/null 2>&1 && { echo "$v is already out"; exit 0; }
-          gh release create "$v" Mizly-android.apk Mizly-google-play.aab --latest --target "$GITHUB_SHA" --title "Mizly ${v#v}" \
-            --notes "Mizly for phones, tablets and TVs with Android 8 or newer. It runs on your own device and connects to your Plex, Jellyfin, Emby and Silo. New: requests through Seerr. Mizly-google-play.aab is only for the store, so install the apk. If you installed Mizly 0.7.5 or older from here, remove it first and add your servers once more: from 0.7.6 on the app has a signature that stays, so later versions install over this one. Mizly from the Amazon Appstore is not affected."
+          gh release create "$v" Mizly-android.apk Mizly-tv.apk Mizly-google-play.aab Mizly-tv-google-play.aab --latest --target "$GITHUB_SHA" --title "Mizly ${v#v}" \
+            --notes "For Android 8 or newer: Mizly-android.apk is for phones and tablets, Mizly-tv.apk for Android TV and Fire TV. They run on your own device and connect to your Plex, Jellyfin, Emby and Silo. TVs have an app of their own now: install Mizly-tv.apk, add your servers once more, and remove the old Mizly. The .aab files are only for the store. If you installed Mizly 0.7.5 or older from here, remove it first and add your servers once more: from 0.7.6 on the app has a signature that stays, so later versions install over this one. Mizly from the Amazon Appstore is not affected."
       - name: Replace the test build
         run: |
           # The app for our own Mizly, which has a login. The files are replaced one by one, so the download is never gone, even when this step fails.

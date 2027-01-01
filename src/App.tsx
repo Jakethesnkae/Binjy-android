@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import * as ScreenOrientation from "expo-screen-orientation"
 import {useEffect, useRef, useState} from "react"
 import {Alert, AppState, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StatusBar, StyleSheet, Text, TextInput, useWindowDimensions, View} from "react-native"
-import {SafeAreaProvider, SafeAreaView} from "react-native-safe-area-context"
+import {SafeAreaProvider, SafeAreaView, useSafeAreaInsets, type EdgeInsets} from "react-native-safe-area-context"
 import {WebView} from "react-native-webview"
 import {device, door, emulated, Film, full, near, type FilmPlayer} from "../modules/player"
 import {version} from "../package.json"
@@ -11,6 +11,13 @@ import {carry, heard as heardLately, home, who} from "./home"
 import {BACK, PAGE} from "./page"
 
 const USUAL = "https://app.mizly.org"   // what the app opens, until someone changes it to a Mizly of their own
+
+/** Tells how much room the phone's clock and buttons take. Only something inside the provider can know that. */
+function Room({tell}: {tell: (room: EdgeInsets) => void}) {
+  const room = useSafeAreaInsets()
+  useEffect(() => tell(room), [room.top, room.bottom])
+  return null
+}
 
 /** Shows a Mizly full screen. Apart from asking for its address, everything on screen is Mizly's own page. */
 export default function App() {
@@ -22,6 +29,8 @@ export default function App() {
   const [filming, setFilming] = useState(false)   // the player is open
   const {width, height} = useWindowDimensions(), whole = wide || filming && width > height   // a film on a device held sideways gets all of it, the camera's corner too
   useEffect(() => { full(whole).catch(() => {}) }, [whole])
+  const [edge, setEdge] = useState(false)   // the page leaves that room itself, so its pictures may go behind the clock
+  const around = useRef({top: 0, bottom: 0})
   const [floating, setFloating] = useState(false)   // the film is in a small window over another app
   const alone = useRef("")   // the address of the Mizly inside this app, if there is one
   const web = useRef<WebView<object>>(null), film = useRef<FilmPlayer>(null), page = useRef({url: "", canGoBack: false}), focused = useRef(0)
@@ -73,6 +82,8 @@ export default function App() {
     return () => s.remove()
   })
 
+  const makeRoom = (room = around.current) => { around.current = room; web.current?.injectJavaScript(`(s => { s.setProperty("--high", "${whole ? 0 : Math.round(room.top)}px"); s.setProperty("--low", "${whole ? 0 : Math.round(room.bottom)}px") })(document.documentElement.style); true`) }
+  useEffect(() => { if (edge) makeRoom() }, [edge, whole])
   /** What the page may ask of the app. */
   const command = (what: string) => {
     if (what === "servers") setAsking(true)
@@ -82,6 +93,7 @@ export default function App() {
       void (what === "wide" ? ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE) : ScreenOrientation.unlockAsync()).catch(() => {})
     }
     else if (what === "film" || what === "no film") setFilming(what === "film")
+    else if (what === "edge") { setEdge(true); makeRoom() }
     else if (what.startsWith("own?")) own(JSON.parse(what.slice(4)))
     else if (what.startsWith("share?")) Share.share({message: decodeURIComponent(what.slice(6))}).catch(() => {})
   }
@@ -106,7 +118,7 @@ export default function App() {
 
   const panel = asking || !!lost
   useEffect(() => { if (at && !panel) web.current?.requestFocus() }, [at, panel])   // so a remote's keys reach the page
-  return <SafeAreaProvider style={[look.ground, filming && look.black]}><SafeAreaView style={look.fill} edges={whole || floating ? [] : ["top", "right", "bottom", "left"]}><KeyboardAvoidingView style={look.fill} behavior="padding">
+  return <SafeAreaProvider style={[look.ground, filming && look.black]}><SafeAreaView style={look.fill} edges={whole || floating ? [] : edge && !panel ? ["right", "left"] : ["top", "right", "bottom", "left"]}><Room tell={room => { around.current = room; if (edge) makeRoom(room) }} /><KeyboardAvoidingView style={look.fill} behavior="padding">
     <StatusBar barStyle="light-content" />
     {at && <View style={[look.fill, panel && look.hidden]}>
       {/* The page is see-through while a film plays, and the film is behind it. */}
@@ -119,7 +131,7 @@ export default function App() {
         onNavigationStateChange={n => { page.current = {url: n.url, canGoBack: n.canGoBack} }}
         // Once per start, and before the page has anything on it: Android then picks the first link, and that would take the remote away from where it was.
         onLoad={e => { there.current = addressOf(e.nativeEvent.url) === at.server; join() }}
-        onLoadStart={() => { there.current = false; setFilming(false); film.current?.stop().catch(() => {}); if (!panel && focused.current !== at.turn) { focused.current = at.turn; web.current?.requestFocus() } }}
+        onLoadStart={() => { there.current = false; setFilming(false); setEdge(false); film.current?.stop().catch(() => {}); if (!panel && focused.current !== at.turn) { focused.current = at.turn; web.current?.requestFocus() } }}
         onError={e => alone.current ? void setTimeout(() => { alone.current = ""; enter().catch(() => {}) }, 1000) : setLost(e.nativeEvent.description.startsWith("SSL") ? "This device doesn't trust its security certificate." : "Check that it's running and that this device is connected.")}
         onRenderProcessGone={() => setAt({...at, url: alone.current || at.server + "/", turn: at.turn + 1})} renderError={() => <View style={look.ground} />}
         webviewDebuggingEnabled={emulated} />{/* lets the test look inside the page */}

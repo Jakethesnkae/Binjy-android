@@ -123,6 +123,8 @@ try {
     await js(`location.hash = "#/"; route()`); await page("posters", `document.querySelectorAll(".card").length > 5`); await sleep(1); shot("home")
     await js(`getItem(home.rows[0].items[0].server, "f3").then(i => openPlayer("Green", {server: i.server, id: "f3"}, 0, i))`)
     await page("a film with ExoPlayer", `own && video.currentTime > 2 && !video.paused`, 60); await sleep(1); shot("film")
+    if (!tv) await page("the phone turned by itself", "innerWidth > innerHeight", 10)
+    await js(`setPref("sideways", false)`); await sleep(1)   // the rest looks at it upright too
     note("how", await js(`$("how").textContent`)); await js("closePlayer()")
     if (await js("typeof setWords === 'function'")) {   // how subtitles look, and night mode
       await js(`getItem(home.rows[0].items[0].server, "f3").then(i => openPlayer("Green", {server: i.server, id: "f3", sub: i.subs[0].id}, 0, i))`); await page("its subtitles", "own && video.currentTime > 2", 60)
@@ -219,6 +221,7 @@ try {
   await sleep(3); shot("home")
 
   // Watching
+  await js(`setPref("sideways", false)`); await sleep(1)
   if (tv) {
     note("home starts on", await js(FOCUS))
     for (let n = 0; n < 4 && !await js(`document.activeElement.matches(".card")`); n++) await press("down")

@@ -6,6 +6,9 @@ export const PAGE = `(() => {
   navigator.share = async ({url}) => say("share?" + encodeURIComponent(url))
   addEventListener("click", e => { const a = e.target.closest?.("a[href^='mizly:']"); if (a) { e.preventDefault(); say(a.href.slice(6)) } }, true)
   document.addEventListener("fullscreenchange", () => say(document.fullscreenElement ? "wide" : "any"))
+  // Around a film the screen is black, and it gets all of it when the device is held sideways.
+  let film = false
+  new MutationObserver(() => { const now = document.body.classList.contains("watching"); if (now !== film) { film = now; say(film ? "film" : "no film") } }).observe(document.body, {attributes: true, attributeFilter: ["class"]})
   // Leaving the app stops the video, and nothing in the page may start it again until someone is back.
   const play = HTMLMediaElement.prototype.play
   let going = null

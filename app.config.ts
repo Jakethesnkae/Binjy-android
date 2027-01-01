@@ -26,6 +26,7 @@ const withTV: ConfigPlugin = config => withDangerousMod(withAndroidManifest(conf
 const withDark: ConfigPlugin = config => withAndroidColors(withAndroidStyles(config, c => {
   const [app, launch] = ["AppTheme", "Theme.App.SplashScreen"].map(name => c.modResults.resources.style!.find(s => s.$.name === name)!)
   app.$.parent = "Theme.AppCompat.NoActionBar"
+  app.item.push({$: {name: "android:windowLayoutInDisplayCutoutMode", "tools:targetApi": "30"}, _: "always"})   // also beside the camera
   launch.item = [{$: {name: "android:windowBackground"}, _: "@color/ground"}]
   return c
 }), c => { c.modResults = AndroidConfig.Colors.assignColorValue(c.modResults, {name: "ground", value: "#101012"}); return c })
@@ -40,7 +41,7 @@ const config: ExpoConfig = {
   android: {
     // Google Play has it under Mizly's own name. The others keep the old one, because Android only installs an update over an app with the same name.
     package: process.env.MIZLY_PLAY ? "org.mizly.app" : "io.github.jakethesnkae.mizly",
-    versionCode: 23,
+    versionCode: 24,
     allowBackup: false,
     adaptiveIcon: {foregroundImage: "assets/icon-front.png", backgroundColor: "#6b4dff"},
     blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.VIBRATE"],

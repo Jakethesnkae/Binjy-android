@@ -252,7 +252,15 @@ try {
     await press("ok"); await page("a pause", "video.paused")
     await press("ok"); await page("playing again", "!video.paused")
   })
-  else await part("full screen", async () => {
+  else await part("held sideways", async () => {
+    const turn = (to: number) => { adb("shell", "settings", "put", "system", "accelerometer_rotation", "0"); adb("shell", "settings", "put", "system", "user_rotation", String(to)) }
+    const [short, long] = adb("shell", "wm", "size").match(/(\d+)x(\d+)/)!.slice(1).map(Number).sort((a, b) => a - b)
+    turn(1)
+    try { await page("all of the screen, without pressing full screen", `!document.fullscreenElement && Math.abs(innerWidth * devicePixelRatio - ${long}) < 4 && Math.abs(innerHeight * devicePixelRatio - ${short}) < 4`); shot("sideways") }
+    catch (e) { note("sideways", `${await js("[innerWidth * devicePixelRatio, innerHeight * devicePixelRatio]")} of ${long}x${short}`); shot("sideways"); throw e }
+    finally { turn(0); await sleep(2); adb("shell", "settings", "put", "system", "accelerometer_rotation", "1") }
+  })
+  if (!tv) await part("full screen", async () => {
     await js(`$("full").click()`); await page("full screen", "!!document.fullscreenElement && innerWidth > innerHeight")
     await sleep(2); await js("wake()"); await sleep(.5); shot("full")
     // The menus must really be on the screen there, not only in the page. A finger opens one, and the picture has to change.

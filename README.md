@@ -48,7 +48,7 @@ npx expo run:android --variant release
 - `src/address.ts`: which addresses are accepted, and whether Mizly answers there
 
 GitHub builds every change to `main` and uses the app on an emulated phone and TV (`test/run.ts`), against a real Mizly and a made-up Jellyfin.
-If all of that works, a new version number in `package.json` becomes a release.
+If all of that works, a new version number in `package.json` becomes a draft, and a release once the owner has signed it with `sudo mizly-release` on their server ([how](https://github.com/Mizlytv/Mizly/blob/main/docs/development.md#signing)).
 
 The app includes parts of [FFmpeg](https://ffmpeg.org) 6.1.7 under the LGPL 2.1, and Google's Media3 under the Apache License 2.0. `modules/player/sound.sh` gets and builds both sources.
 

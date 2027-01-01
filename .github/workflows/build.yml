@@ -1,6 +1,6 @@
 name: Build
 on:
-  push: {branches: [main]}   # not for other people's changes: a build can read the key that signs the app
+  push: {branches: [main]}
   workflow_dispatch:
 permissions: {contents: read}
 env:
@@ -84,27 +84,6 @@ jobs:
         with: {name: unsigned, path: "mizly.apk\nMizly-android.apk\nMizly-tv.apk\nMizly-google-play.aab\nMizly-tv-google-play.aab"}
       - uses: actions/upload-artifact@v7
         with: {name: tested, path: "tested.apk\nalone-*.apk"}
-  # What people install is signed with the key that stays, the secret ANDROID_KEY: a private key and its certificate, one after the other.
-  # On a machine of its own, where nothing that others wrote has run: whoever gets that key can make apps that pass for Mizly.
-  sign:
-    needs: build
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v8
-        with: {name: unsigned}
-      - name: Sign it for good
-        run: |
-          [ -n "$ANDROID_KEY" ] || { echo "::warning::There is no ANDROID_KEY, so this has the temporary signature"; exit 0; }
-          umask 077; trap 'rm -f key.pem key.der cert.pem key.p12' EXIT; tr -d '\r' <<< "$ANDROID_KEY" > key.pem
-          openssl pkcs8 -topk8 -nocrypt -in key.pem -outform DER -out key.der && openssl x509 -in key.pem -out cert.pem || { echo "::error::ANDROID_KEY needs both parts: the private key and the certificate"; exit 1; }
-          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          $T/apksigner sign --key key.der --cert cert.pem Mizly-tv.apk && $T/apksigner verify Mizly-tv.apk
-          $T/apksigner sign --key key.der --cert cert.pem Mizly-android.apk && $T/apksigner verify --print-certs Mizly-android.apk | sed -n 's/.*SHA-256/::notice::Signed for good. SHA-256/p' | head -1
-          openssl pkcs12 -export -in key.pem -name mizly -passout pass:android -out key.p12   # only for the next line
-          for f in Mizly-google-play.aab Mizly-tv-google-play.aab; do jarsigner -keystore key.p12 -storetype PKCS12 -storepass android -digestalg SHA-256 -sigalg SHA256withRSA $f mizly > /dev/null && jarsigner -verify $f | grep -q 'jar verified' || exit 1; done
-        env: {ANDROID_KEY: "${{secrets.ANDROID_KEY}}"}
-      - uses: actions/upload-artifact@v7
-        with: {name: apk, path: "mizly.apk\nMizly-android.apk\nMizly-tv.apk\nMizly-google-play.aab\nMizly-tv-google-play.aab"}
   try:
     needs: build
     runs-on: ubuntu-24.04
@@ -150,20 +129,24 @@ jobs:
         with: {name: "pictures-${{matrix.kind}}", path: "test/pictures/*.png"}
   publish:
     if: github.ref == 'refs/heads/main'
-    needs: [try, sign]
+    needs: [build, try]
     runs-on: ubuntu-24.04
-    permissions: {contents: write}
+    permissions: {contents: write, id-token: write, attestations: write}
     env: {GH_TOKEN: "${{github.token}}", GH_REPO: "${{github.repository}}"}
     steps:
       - uses: actions/download-artifact@v8
-        with: {pattern: "{apk,pictures-*}", merge-multiple: true}
-      # A version stays as it was published.
-      - name: Publish the version
+        with: {pattern: "{unsigned,pictures-*}", merge-multiple: true}
+      # GitHub's own proof that these files were built from this commit. The owner's server signs nothing without it.
+      - uses: actions/attest-build-provenance@v4
+        with: {subject-path: "Mizly-*"}
+      # The key that stays isn't on GitHub. These still have a temporary signature, and wait as a draft until the owner signs them with Mizly's deploy/mizly-release.
+      - name: Put the version up for signing
         run: |
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           v=v$($T/aapt2 dump badging Mizly-android.apk | grep -oP "versionName='\K[^']+")
-          gh release view "$v" >/dev/null 2>&1 && { echo "$v is already out"; exit 0; }
-          gh release create "$v" Mizly-android.apk Mizly-tv.apk Mizly-google-play.aab Mizly-tv-google-play.aab --latest --target "$GITHUB_SHA" --title "Mizly ${v#v}" \
+          [ "$(gh release view "$v" --json isDraft -q .isDraft 2>/dev/null)" != false ] || { echo "$v is already out"; exit 0; }
+          gh release list --json tagName,isDraft -q '.[]|select(.isDraft).tagName' | while read -r old; do gh release delete "$old" --yes; done
+          gh release create "$v" Mizly-android.apk Mizly-tv.apk Mizly-google-play.aab Mizly-tv-google-play.aab --draft --target "$GITHUB_SHA" --title "Mizly ${v#v}" \
             --notes "For Android 8 or newer: Mizly-android.apk is for phones and tablets, Mizly-tv.apk for Android TV and Fire TV. They run on your own device and connect to your Plex, Jellyfin, Emby and Silo. TVs have an app of their own now: install Mizly-tv.apk, add your servers once more, and remove the old Mizly. The .aab files are only for the store. If you installed Mizly 0.7.5 or older from here, remove it first and add your servers once more: from 0.7.6 on the app has a signature that stays, so later versions install over this one. Mizly from the Amazon Appstore is not affected."
       - name: Replace the test build
         run: |

@@ -104,6 +104,46 @@ const start = () => adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivit
 const link = (url: string) => adb("shell", `am start -W -a android.intent.action.VIEW -d '${url}'`)
 const FOCUS = "(a => a.ariaLabel || a.innerText || a.placeholder || a.tagName)(document.activeElement)"
 
+async function hunt(seconds: number) {
+  let r = Number(process.env.SEED ?? 1); const rnd = () => { r |= 0; r = r + 0x6D2B79F5 | 0; let t = Math.imul(r ^ r >>> 15, 1 | r); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }, one = <X>(a: X[]) => a[Math.floor(rnd() * a.length)]
+  const trail: string[] = [], found = new Set<string>(), end = Date.now() + seconds * 1000; let steps = 0, left = 0, compared = 0, pics = 0
+  const look = (name: string) => { if (pics++ > 7) return; try { console.log(`PIC ${name.replace(/\W+/g, "-").slice(0, 50)} ${run("sh", "-c", "adb exec-out screencap -p | ffmpeg -v error -f image2pipe -c:v png -i - -vf scale='if(gt(iw,ih),800,400)':-2 -q:v 9 -f mjpeg -").toString("base64")}`) } catch {} }
+  const bad = (what: string) => { const k = what.replace(/[\d.]+/g, "N").slice(0, 110); if (found.has(k)) return; found.add(k); console.log("FOUND " + what.slice(0, 600) + "\n      after " + trail.slice(-8).join(" > ")); look(k) }
+  await js(`window.oops = [], addEventListener("error", e => oops.push(e.message + " " + (e.error?.stack ?? "").slice(0, 300))), addEventListener("unhandledrejection", e => oops.push("promise " + (e.reason?.stack ?? e.reason))), 0`)
+  const PICK = `(()=>{const P=document.getElementById('player'),top=[...document.querySelectorAll('dialog[open]')].at(-1)??(P.hidden||P.classList.contains('mini')?document:P);const all=window.__all=[...top.querySelectorAll('a[href],button,select,input')].filter(n=>!n.disabled&&n.checkVisibility()&&n.getBoundingClientRect().width>2&&!/^https?:|mizly:/.test(n.getAttribute('href')??''));return all.map(n=>(n.ariaLabel||n.innerText||n.tagName).trim().slice(0,30).replace(/\\n/g,' ')+'|'+n.type)})()`
+  adb("logcat", "-c"); look("start")
+  while (Date.now() < end) try {
+    const playing = await js(`!document.getElementById("player").hidden`), roll = rnd()
+    if (!playing && roll < .4) { const f = one(["f0", "f1", "f3", "f3", "f4", "f6"]); trail.push("PLAY " + f); await js(`void getItem(home.rows[0].items[0].server, "${f}").then(i => openPlayer(i.title, {server: i.server, id: i.id, ...usualTracks(i)}, 0, i)).catch(playerFail)`) }
+    else if (tv && roll < .85) { const k = one(["UP", "DOWN", "LEFT", "RIGHT", "RIGHT", "DOWN", "CENTER", "CENTER"]); trail.push(k); adb("shell", "input", "keyevent", "KEYCODE_DPAD_" + k) }
+    else if (roll < .5) { trail.push("back"); adb("shell", "input", "keyevent", "KEYCODE_BACK") }
+    else if (roll < .53) { trail.push("home and back"); adb("shell", "input", "keyevent", "KEYCODE_HOME"); await sleep(one([1, 4])); start() }
+    else if (roll < .56) { trail.push("play/pause key"); adb("shell", "input", "keyevent", "KEYCODE_MEDIA_PLAY_PAUSE") }
+    else if (!tv && roll < .6) { const n = one([0, 1, 3]); trail.push("turn " + n); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0"); adb("shell", "settings", "put", "system", "user_rotation", String(n)) }
+    else if (!tv && roll < .72) { const x = 60 + rnd() * 960 | 0, y = 200 + rnd() * 1900 | 0, x2 = 60 + rnd() * 960 | 0, y2 = 200 + rnd() * 1900 | 0, tap = rnd() < .7; trail.push(tap ? `tap ${x},${y}` : `swipe ${x},${y}-${x2},${y2}`); tap ? adb("shell", "input", "tap", String(x), String(y)) : adb("shell", "input", "swipe", String(x), String(y), String(x2), String(y2), "220") }
+    else {
+      const all = await js(PICK) as string[], ok = all.map((t, n) => [t, n] as const).filter(([t]) => !/Sign out|Remove|Delete|Disconnect|Clear|Add a server/.test(t)); if (!ok.length) { await sleep(.3); continue }
+      const [t, n] = one(ok); trail.push(t.split("|")[0])
+      if (/range/.test(t)) await js(`(()=>{const s=__all[${n}];s.value=+s.min+(s.max-s.min)*${rnd()};s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}))})()`); else await js(`__all[${n}]?.click()`)
+    }
+    steps++; await sleep(one([.1, .4, 1]))
+    if (!inFront().includes(APP)) { await sleep(1.5); if (!inFront().includes(APP)) { left++; const log = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|AndroidRuntime:|Fatal signal|Abort message|ANR in|Renderer process/.test(l)).slice(0, 14).join("\n"); if (log) bad("CRASH " + log); start(); await sleep(3); await page("the page", `!!document.querySelector(".card, .sections, .hero, main h1")`, 40); await js(`window.oops ??= []`) } }
+    if (steps % 5 === 0) {
+      await sleep(3)
+      const LOOK = `JSON.stringify({shut:box.hidden,own,paused:video.paused,time:video.currentTime,length:video.duration,ended:video.ended,ready:video.readyState,busy:box.classList.contains("busy"),menu:!!document.querySelector("dialog[open]"),how:$("how").textContent,hash:location.hash,toast:document.querySelector(".toast")?.innerText??"",text:main.innerText.trim().length,wide:document.documentElement.scrollWidth-innerWidth,oops:(window.oops??[]).splice(0)})`
+      const a = JSON.parse(await js(LOOK)), sess = adb("shell", "dumpsys", "media_session").match(new RegExp(APP.replaceAll(".", "\\.") + "[\\s\\S]{0,1400}?state=PlaybackState \\{state=(\\w+)(?:\\((\\d)\\))?"))?.slice(1).join(" ") ?? "none"; await sleep(1); const b = JSON.parse(await js(LOOK))
+      for (const o of [...a.oops, ...b.oops]) bad("ERROR " + o)
+      if (a.toast && !/Marked|watchlist|Removed|Fit|Fill|Night|Nothing is playing|Downloading/.test(a.toast)) bad("SAYS " + a.toast)
+      if (a.wide > 1) bad("WIDER " + a.wide + " " + a.hash)
+      if (!a.text && a.shut && !b.text) bad("EMPTY " + a.hash)
+      if (!a.shut && !b.shut && !a.paused && !b.paused && !a.ended && !a.menu && a.hash === b.hash) { compared++; if (b.time <= a.time && !b.busy) bad(`STANDS STILL ${JSON.stringify([a, b])} ${sess}`); if (a.busy && b.busy && b.time > a.time) bad("spinner stays " + JSON.stringify(b)) }
+      if (a.shut && b.shut && /^(PLAYING|3)/.test(sess)) bad("still PLAYING with the player closed " + sess)
+      const log = adb("logcat", "-d").split("\n").filter(l => /FATAL EXCEPTION|ANR in|Fatal signal|ReactNativeJS.*(Error|Warn)|Renderer process.*(crash|gone)/.test(l)); if (log.length) bad("LOG " + log.slice(0, 8).join("\n"))
+    }
+  } catch (e) { bad("TROUBLE " + said(e)); await sleep(1); start(); await sleep(2) }
+  look("end"); console.log(`== android ${process.argv[2]} ${process.env.SEED}: ${steps} steps, ${compared} compared, left the app ${left} times, ${found.size} things`)
+}
+
 try {
   await until("Mizly", async () => (await fetch("http://127.0.0.1:8000/api/auth/options")).ok)
   // A new emulator restarts Google's own services for a while, and Android then closes every app that uses them.
@@ -121,6 +161,7 @@ try {
     const came = await js(`api("/api/connect", {type: "jellyfin", address: "10.0.2.2:9001", username: "jake", password: "pw"}).then(() => { forgetHome(); return "connected" }, String)`)
     note("connecting", came); if (came !== "connected") throw Error(came)
     await js(`location.hash = "#/"; route()`); await page("posters", `document.querySelectorAll(".card").length > 5`); await sleep(1); shot("home")
+    if (process.env.HUNT) { await hunt(+process.env.HUNT); process.exit() }
     await js(`getItem(home.rows[0].items[0].server, "f3").then(i => openPlayer("Green", {server: i.server, id: "f3"}, 0, i))`)
     await page("a film with ExoPlayer", `own && video.currentTime > 2 && !video.paused`, 60); await sleep(1); shot("film")
     if (!tv) await page("the phone turned by itself", "innerWidth > innerHeight", 10)

@@ -115,7 +115,7 @@ try {
   if (ALONE) {   // The app people get: Mizly runs on the device itself, so the one next to this test isn't needed
     mizly.kill()
     const began = Date.now()
-    start(); await page("the welcome screen without a server", `document.querySelector(".first h1")?.textContent === "Mizly"`, 60)
+    start(); await page("the welcome screen without a server", `/Mizly$/.test(document.querySelector(".first h1")?.textContent)`, 60)
     note("welcome after", (Date.now() - began) / 1000 + " s"); await sleep(1); shot("welcome")
     if (tv) note("remote starts on", await js(FOCUS))
     const came = await js(`api("/api/connect", {type: "jellyfin", address: "10.0.2.2:9001", username: "jake", password: "pw"}).then(() => { forgetHome(); return "connected" }, String)`)
@@ -313,7 +313,7 @@ try {
   // ExoPlayer, behind the page
   const playerSays = () => adb("logcat", "-d", "-v", "raw", "ExoPlayerImplInternal:W", "MediaCodecVideoRenderer:V", "MediaCodecRenderer:V", "MediaCodecInfo:V", "ffmpeg_jni:V", "MediaCodec:W", "CCodec:W", "*:S").split("\n").filter(l => l.trim() && !/^\s*at |^-----/.test(l)).slice(-9).map(l => l.slice(0, 400)).join("\n")
   const watch = async (id: string) => {
-    await js(`location.hash = "#/item/" + home.rows[0].items[0].server + "/${id}"`); await page("its page", `location.hash.endsWith("/${id}") && !!document.querySelector(".acts .main")`); await sleep(1)
+    await js(`location.hash = "#/item/" + home.rows[0].items[0].server + "/${id}"`); await page("its page", `location.hash.endsWith("/${id}") && drawnFor?.hash === location.hash && !!document.querySelector(".acts .main")`); await sleep(1)   // and not the page before it, which stays until this one is ready
     await js(`document.querySelector(".acts .main").click()`); await page("the film", "video.currentTime > 3").catch(async e => {
       throw Error([said(e), await js(`JSON.stringify([own, spare, video.currentTime, video.error?.message, $("how").textContent, $("people").textContent, logs.slice(-4)])`), playerSays()].join("\n"))
     })

@@ -59,6 +59,9 @@ class PlayerModule : Module() {
     // What this device is called in Android's own settings, such as "Galaxy S26 Ultra".
     Function("device") { Settings.Global.getString(appContext.reactContext!!.contentResolver, "device_name")?.ifBlank { null } ?: Build.MODEL }
 
+    // How many dots wide the screen really is. Android draws at 1080p on a 4K TV, so its usual size doesn't tell.
+    Function("panel") { Util.getCurrentDisplayModeSize(appContext.reactContext!!).x }
+
     Constant("emulated") { Build.HARDWARE == "ranchu" }
 
     AsyncFunction("full") { on: Boolean ->

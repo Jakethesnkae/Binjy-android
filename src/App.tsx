@@ -4,7 +4,7 @@ import {useEffect, useRef, useState} from "react"
 import {Alert, AppState, BackHandler, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StatusBar, StyleSheet, Text, TextInput, useWindowDimensions, View} from "react-native"
 import {SafeAreaProvider, SafeAreaView, useSafeAreaInsets, type EdgeInsets} from "react-native-safe-area-context"
 import {WebView} from "react-native-webview"
-import {device, door, emulated, Film, full, near, type FilmPlayer} from "../modules/player"
+import {device, door, emulated, Film, full, near, panel, type FilmPlayer} from "../modules/player"
 import {version} from "../package.json"
 import {addressOf, findMizly, roomIn} from "./address"
 import {carry, heard as heardLately, home, who} from "./home"
@@ -126,7 +126,7 @@ export default function App() {
       <WebView<object> key={at.turn} ref={web} source={{uri: at.url}} style={look.clear} containerStyle={[look.clear, floating && look.unseen]}
         applicationNameForUserAgent={`MizlyApp/${version}+exo+home+zoom+words+night+late+out${Platform.isTV ? "+rate TV" : ""}`} originWhitelist={["*"]} setSupportMultipleWindows={false}
         allowsFullscreenVideo mediaPlaybackRequiresUserAction={false}   // a room starts everyone's video by itself
-        injectedJavaScriptBeforeContentLoaded={`window.mizlyDevice = ${JSON.stringify(device())}; true`} injectedJavaScript={PAGE} onShouldStartLoadWithRequest={r => mayOpen(r.url)}
+        injectedJavaScriptBeforeContentLoaded={`window.mizlyDevice = ${JSON.stringify(device())};${Platform.isTV ? ` window.mizlyPanel = ${panel()};` : ""} true`} injectedJavaScript={PAGE} onShouldStartLoadWithRequest={r => mayOpen(r.url)}
         onMessage={e => { if (addressOf(e.nativeEvent.url) === at.server || e.nativeEvent.data === "back") command(e.nativeEvent.data) }}
         onNavigationStateChange={n => { page.current = {url: n.url, canGoBack: n.canGoBack} }}
         // Once per start, and before the page has anything on it: Android then picks the first link, and that would take the remote away from where it was.

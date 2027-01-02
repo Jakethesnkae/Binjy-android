@@ -19,5 +19,8 @@ export const full = (on: boolean) => requireNativeModule<{full(on: boolean): Pro
 /** Whether this is a pretend device on a computer, as in the test. */
 export const emulated = requireNativeModule<{emulated: boolean}>("MizlyPlayer").emulated
 
+/** How many dots wide the screen really is. */
+export const panel = () => requireNativeModule<{panel(): number}>("MizlyPlayer").panel()
+
 /** What this device is called in Android's own settings. */
 export const device = () => requireNativeModule<{device(): string}>("MizlyPlayer").device()
